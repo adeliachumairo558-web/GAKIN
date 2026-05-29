@@ -1,6 +1,7 @@
 import { createBrowserRouter, Outlet, useLocation } from "react-router";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "motion/react";
 import { AdminThemeProvider } from "../features/admin/hooks/AdminThemeContext";
+import { AdminLayout } from "../features/admin/components/AdminLayout";
 
 // ── Auth ──────────────────────────────────────────────────────────────
 import Login    from "../features/auth/pages/Login";
@@ -24,7 +25,7 @@ import RespondentDetail    from "../features/admin/pages/data-management/Respond
 import RespondentScoreDetail from "../features/admin/pages/data-management/RespondentScoreDetail";
 import StatusKuesioner     from "../features/admin/pages/data-management/StatusKuesioner";
 import TindakLanjut        from "../features/admin/pages/data-management/TindakLanjut";
-import DummyManager        from "../features/admin/pages/data-management/DummyManager";
+
 
 function RootWrapper() {
   return (
@@ -35,7 +36,9 @@ function RootWrapper() {
 function AdminWrapper() {
   return (
     <AdminThemeProvider>
-      <Outlet />
+      <AdminLayout>
+        <Outlet />
+      </AdminLayout>
     </AdminThemeProvider>
   );
 }
@@ -72,7 +75,7 @@ export const router = createBrowserRouter([
           { path: "respondent-score/:id",         Component: RespondentScoreDetail },
           { path: "status-kuesioner",             Component: StatusKuesioner     },
           { path: "tindak-lanjut",                Component: TindakLanjut        },
-          { path: "dummy-manager",                Component: DummyManager        },
+
         ]
       }
     ],

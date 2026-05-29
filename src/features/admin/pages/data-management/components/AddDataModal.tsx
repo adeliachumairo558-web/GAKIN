@@ -1,11 +1,52 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, X, User, Briefcase, Loader2, CheckCircle2, AlertCircle, Search, LogOut } from "lucide-react";
+import { Plus, X, User, Briefcase, Loader2, CheckCircle2, AlertCircle, Search, LogOut, ChevronDown } from "lucide-react";
 import { fetchDispendukData, type DispendukRecord } from "../../../../../data/dispendukcapil";
 import { checkDinsosData } from "../../../../../data/dinsos";
 import { saveUser, findUserByNIK, updateUser } from "../../../../../services/StorageService";
 import type { UserRecord } from "../../../../../services/StorageService";
+import {
+  AGAMA_OPTIONS, PENDIDIKAN_OPTIONS, SUKU_OPTIONS,
+  BIDANG_USAHA_OPTIONS, PENGHASILAN_OPTIONS, LAMA_BERUSAHA_OPTIONS, GANTI_USAHA_OPTIONS,
+} from "../../../../../entities/common";
+
+// ── Custom dropdown that always opens downward, clipped inside modal scroll ──
+function ModalSelect({ value, onChange, options, placeholder }: {
+  value: string; onChange: (v: string) => void;
+  options: string[]; placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+  const base = "w-full bg-black/20 border border-white/10 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all";
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)}
+        className={`${base} flex items-center justify-between`}>
+        <span className={value ? "text-white" : "text-white/40"}>{value || placeholder || "Pilih"}</span>
+        <ChevronDown className={`w-4 h-4 text-white/50 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-[#111827] border border-white/15 rounded-xl shadow-2xl overflow-y-auto max-h-48 custom-scrollbar">
+          {options.map(opt => (
+            <button key={opt} type="button"
+              onClick={() => { onChange(opt); setOpen(false); }}
+              className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-white/10 first:rounded-t-xl last:rounded-b-xl ${
+                value === opt ? "text-blue-300 bg-blue-500/10" : "text-white/80"
+              }`}>
+              {opt}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface AddDataModalProps {
   isOpen: boolean;
@@ -22,6 +63,7 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
   const [bidangUsahaLainnya, setBidangUsahaLainnya] = useState("");
   const [penghasilan, setPenghasilan] = useState("");
   const [lamaUsaha, setLamaUsaha] = useState("");
+  const [gantiUsaha, setGantiUsaha] = useState("");
   const [pendidikan, setPendidikan] = useState("");
   const [agama, setAgama] = useState("");
   const [suku, setSuku] = useState("");
@@ -41,6 +83,9 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
     if (isDirty) {
       setShowExitConfirm(true);
     } else {
+      // Clear validation state immediately so it doesn't flash on next open
+      setError(null);
+      setExistingNonGakin(null);
       onClose();
     }
   }, [isDirty, onClose]);
@@ -49,7 +94,7 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
   useEffect(() => {
     if (!isOpen) {
       setNik(""); setPhone(""); setPunyaUsaha(""); setBidangUsaha(""); setBidangUsahaLainnya("");
-      setPenghasilan(""); setLamaUsaha("");
+      setPenghasilan(""); setLamaUsaha(""); setGantiUsaha("");
       setPendidikan(""); setAgama(""); setSuku("");
       setNikVerified(false); setDispendukData(null); setError(null);
       setIsAlreadyGakin(false); setExistingNonGakin(null); setShowExitConfirm(false);
@@ -61,8 +106,8 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
     if (!/^\d+$/.test(nik)) { setError("NIK wajib berisi angka saja."); return; }
     setIsLoading(true); setError(null); setExistingNonGakin(null);
 
-    // Check if already registered in localStorage
-    const existingUser = findUserByNIK(nik);
+    // Check if already registered
+    const existingUser = await findUserByNIK(nik);
     if (existingUser) {
       setIsLoading(false);
       if (existingUser.gakinStatus === "GAKIN") {
@@ -97,22 +142,32 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
     setError(null);
   };
 
-  const handleConvertToGakin = () => {
+  const handleConvertToGakin = async () => {
     if (!existingNonGakin) return;
-    updateUser(existingNonGakin.nik, { gakinStatus: "GAKIN" });
+    await updateUser(existingNonGakin.nik, { gakinStatus: "GAKIN" });
     window.dispatchEvent(new StorageEvent("storage", { key: "users" }));
     onDataAdded(`${existingNonGakin.fullName} berhasil dipindahkan dari Non-GAKIN ke GAKIN.`);
     onClose();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dispendukData) return;
     if (!phone) { setError("No. Telepon wajib diisi."); return; }
     if (phone.length > 14) { setError("No. Telepon maksimal 14 digit."); return; }
     if (!/^\d+$/.test(phone)) { setError("No. Telepon hanya boleh berisi angka."); return; }
+    if (!pendidikan) { setError("Pendidikan wajib dipilih."); return; }
+    if (!agama) { setError("Agama wajib dipilih."); return; }
+    if (!suku) { setError("Suku wajib dipilih."); return; }
+    if (!punyaUsaha) { setError("Kepemilikan usaha wajib dipilih."); return; }
+    if (punyaUsaha === "Ya") {
+      if (!bidangUsaha) { setError("Bidang Usaha wajib dipilih."); return; }
+      if (bidangUsaha === "Lainnya" && !bidangUsahaLainnya.trim()) { setError("Sebutkan bidang usaha Anda."); return; }
+      if (!penghasilan) { setError("Penghasilan / Hari wajib dipilih."); return; }
+      if (!lamaUsaha) { setError("Lama Berusaha wajib dipilih."); return; }
+      if (!gantiUsaha) { setError("Ganti Usaha wajib dipilih."); return; }
+    }
 
-    // Save as GAKIN user to localStorage so they can login immediately
     const newUser: UserRecord = {
       nik: dispendukData.nik,
       fullName: dispendukData.fullName,
@@ -129,18 +184,18 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
       provinsiKtp: dispendukData.provinsiKtp,
       kodePosKtp: dispendukData.kodePosKtp,
       isSurabaya: true,
-      pendidikan: pendidikan || "-",
-      agama: agama || "-",
-      suku: suku || "-",
-      punyaUsaha: punyaUsaha || "Tidak",
-      bidangUsaha: bidangUsaha === "Lainnya" ? (bidangUsahaLainnya || "Lainnya") : (bidangUsaha || "-"),
-      penghasilanPerHari: penghasilan || "-",
-      lamaBerusaha: lamaUsaha || "-",
-      gantiUsaha: "-",
+      pendidikan,
+      agama,
+      suku,
+      punyaUsaha,
+      bidangUsaha: punyaUsaha === "Tidak" ? "-" : (bidangUsaha === "Lainnya" ? (bidangUsahaLainnya.trim() || "Lainnya") : bidangUsaha),
+      penghasilanPerHari: punyaUsaha === "Tidak" ? "-" : penghasilan,
+      lamaBerusaha: punyaUsaha === "Tidak" ? "-" : lamaUsaha,
+      gantiUsaha: punyaUsaha === "Tidak" ? "-" : gantiUsaha,
       gakinStatus: "GAKIN",
     };
 
-    saveUser(newUser);
+    await saveUser(newUser);
     onDataAdded(`${dispendukData.fullName} berhasil ditambahkan sebagai GAKIN.`);
     onClose();
   };
@@ -160,7 +215,7 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           {/* Backdrop */}
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}
-            className="absolute -inset-10 bg-black/60 backdrop-blur-md" onClick={handleSafeClose} />
+            className="absolute -inset-10 bg-black/60" onClick={handleSafeClose} />
 
           {/* Modal Card - Genie effect from button origin */}
           <motion.div
@@ -170,7 +225,7 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
             transition={{ type: "spring", damping: 25, stiffness: 250, mass: 0.8 }}
             className="w-full max-w-md relative z-10 origin-center"
           >
-            <div className="bg-white/5 backdrop-blur-md border border-white/20 shadow-2xl rounded-3xl overflow-hidden" style={{ maxHeight: "85vh" }}>
+            <div className="bg-black/30 backdrop-blur-xl border border-white/20 shadow-2xl rounded-3xl overflow-hidden" style={{ maxHeight: "85vh" }}>
               {/* Glass decorative glow */}
               <div className="absolute inset-x-0 -top-20 h-40 bg-white/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -311,22 +366,16 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
                             </div>
                             <div className="grid grid-cols-3 gap-3">
                               <div>
-                                <label className={labelClass}>Pendidikan</label>
-                                <select value={pendidikan} onChange={e => setPendidikan(e.target.value)} className={inputClass}>
-                                  <option value="" className="bg-gray-900">Pilih</option>
-                                  {["SD", "SMP", "SMA / SMK", "D3", "S1", "S2", "S3"].map(opt => <option key={opt} value={opt} className="bg-gray-900">{opt}</option>)}
-                                </select>
+                                <label className={labelClass}>Pendidikan <span className="text-blue-400">*</span></label>
+                                <ModalSelect value={pendidikan} onChange={setPendidikan} options={PENDIDIKAN_OPTIONS} placeholder="Pilih" />
                               </div>
                               <div>
-                                <label className={labelClass}>Agama</label>
-                                <select value={agama} onChange={e => setAgama(e.target.value)} className={inputClass}>
-                                  <option value="" className="bg-gray-900">Pilih</option>
-                                  {["Islam", "Kristen", "Katolik", "Hindu", "Buddha", "Konghucu"].map(opt => <option key={opt} value={opt} className="bg-gray-900">{opt}</option>)}
-                                </select>
+                                <label className={labelClass}>Agama <span className="text-blue-400">*</span></label>
+                                <ModalSelect value={agama} onChange={setAgama} options={AGAMA_OPTIONS} placeholder="Pilih" />
                               </div>
                               <div>
-                                <label className={labelClass}>Suku</label>
-                                <input type="text" value={suku} onChange={e => setSuku(e.target.value)} placeholder="Contoh: Jawa" className={inputClass} />
+                                <label className={labelClass}>Suku <span className="text-blue-400">*</span></label>
+                                <ModalSelect value={suku} onChange={setSuku} options={SUKU_OPTIONS} placeholder="Pilih" />
                               </div>
                             </div>
                           </div>
@@ -339,10 +388,10 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
                           </h3>
                           <div className="space-y-3">
                             <div>
-                              <label className={labelClass}>Apakah memiliki usaha?</label>
+                              <label className={labelClass}>Apakah memiliki usaha? <span className="text-blue-400">*</span></label>
                               <div className="flex gap-3">
                                 {["Ya", "Tidak"].map(opt => (
-                                  <button key={opt} type="button" onClick={() => { setPunyaUsaha(opt); if (opt === "Tidak") { setBidangUsaha("-"); setPenghasilan("-"); setLamaUsaha("-"); } }}
+                                  <button key={opt} type="button" onClick={() => { setPunyaUsaha(opt); if (opt === "Tidak") { setBidangUsaha(""); setPenghasilan(""); setLamaUsaha(""); setGantiUsaha(""); setBidangUsahaLainnya(""); } }}
                                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all border ${punyaUsaha === opt ? "bg-blue-500/20 border-blue-400/30 text-blue-200" : "bg-white/5 border-white/10 text-white/50 hover:bg-white/10"}`}>
                                     {opt}
                                   </button>
@@ -352,15 +401,10 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
                             {punyaUsaha === "Ya" && (
                               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
                                 <div>
-                                  <label className={labelClass}>Bidang Usaha</label>
-                                  <select value={bidangUsaha} onChange={e => { setBidangUsaha(e.target.value); if (e.target.value !== "Lainnya") setBidangUsahaLainnya(""); }} className={inputClass}>
-                                    <option value="" className="bg-gray-900">Pilih</option>
-                                    <option value="Makanan/Minuman" className="bg-gray-900">Makanan/Minuman</option>
-                                    <option value="Perdagangan Kecil" className="bg-gray-900">Perdagangan Kecil</option>
-                                    <option value="Jasa" className="bg-gray-900">Jasa</option>
-                                    <option value="Tukang/Teknis" className="bg-gray-900">Tukang/Teknis</option>
-                                    <option value="Lainnya" className="bg-gray-900">Lainnya</option>
-                                  </select>
+                                  <label className={labelClass}>Bidang Usaha <span className="text-blue-400">*</span></label>
+                                  <ModalSelect value={bidangUsaha}
+                                    onChange={v => { setBidangUsaha(v); if (v !== "Lainnya") setBidangUsahaLainnya(""); }}
+                                    options={BIDANG_USAHA_OPTIONS} placeholder="Pilih" />
                                 </div>
                                 {bidangUsaha === "Lainnya" && (
                                   <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
@@ -371,25 +415,17 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
                                 )}
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className={labelClass}>Penghasilan / Hari</label>
-                                    <select value={penghasilan} onChange={e => setPenghasilan(e.target.value)} className={inputClass}>
-                                      <option value="" className="bg-gray-900">Pilih</option>
-                                      <option value="< Rp 50.000" className="bg-gray-900">{"< Rp 50.000"}</option>
-                                      <option value="Rp 50.000 - Rp 100.000" className="bg-gray-900">Rp 50.000 - Rp 100.000</option>
-                                      <option value="Rp 100.000 - Rp 250.000" className="bg-gray-900">Rp 100.000 - Rp 250.000</option>
-                                      <option value="> Rp 250.000" className="bg-gray-900">{"> Rp 250.000"}</option>
-                                    </select>
+                                    <label className={labelClass}>Penghasilan / Hari <span className="text-blue-400">*</span></label>
+                                    <ModalSelect value={penghasilan} onChange={setPenghasilan} options={PENGHASILAN_OPTIONS} placeholder="Pilih" />
                                   </div>
                                   <div>
-                                    <label className={labelClass}>Lama Berusaha</label>
-                                    <select value={lamaUsaha} onChange={e => setLamaUsaha(e.target.value)} className={inputClass}>
-                                      <option value="" className="bg-gray-900">Pilih</option>
-                                      <option value="< 1 Tahun" className="bg-gray-900">{"< 1 Tahun"}</option>
-                                      <option value="1-3 Tahun" className="bg-gray-900">1-3 Tahun</option>
-                                      <option value="3-5 Tahun" className="bg-gray-900">3-5 Tahun</option>
-                                      <option value="> 5 Tahun" className="bg-gray-900">{"> 5 Tahun"}</option>
-                                    </select>
+                                    <label className={labelClass}>Lama Berusaha <span className="text-blue-400">*</span></label>
+                                    <ModalSelect value={lamaUsaha} onChange={setLamaUsaha} options={LAMA_BERUSAHA_OPTIONS} placeholder="Pilih" />
                                   </div>
+                                </div>
+                                <div>
+                                  <label className={labelClass}>Berapa kali ganti usaha? <span className="text-blue-400">*</span></label>
+                                  <ModalSelect value={gantiUsaha} onChange={setGantiUsaha} options={GANTI_USAHA_OPTIONS} placeholder="Pilih" />
                                 </div>
                               </motion.div>
                             )}
@@ -462,7 +498,7 @@ export function AddDataModal({ isOpen, onClose, onDataAdded, origin }: AddDataMo
                 <div className="flex gap-2.5">
                   <button onClick={() => setShowExitConfirm(false)}
                     className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white/80 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 hover:border-white/20 transition-all duration-200">Kembali</button>
-                  <button onClick={() => { setShowExitConfirm(false); onClose(); }}
+                  <button onClick={() => { setError(null); setExistingNonGakin(null); setShowExitConfirm(false); onClose(); }}
                     className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 shadow-lg shadow-blue-600/25 border border-blue-400/40 transition-all duration-200">Ya, Keluar</button>
                 </div>
               </div>

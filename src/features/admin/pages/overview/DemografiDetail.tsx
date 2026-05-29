@@ -1,6 +1,5 @@
 import { Link } from "react-router";
 import { ArrowLeft, Brain, BriefcaseBusiness, TrendingUp, Users } from "lucide-react";
-import { AdminLayout } from "../../components/AdminLayout";
 import { motion } from "motion/react";
 import { useAdvancedAnalytics } from "../../hooks/useAdvancedAnalytics";
 import { 
@@ -31,7 +30,7 @@ export default function DemografiDetail() {
   const glowLight = "bg-blue-600/5";
 
   return (
-    <AdminLayout title="Demografi & Psikologi" headerIcon={<Users className="w-4 h-4" />}>
+    <>
       <div className="dark-scrollbar shrink-0">
         
         {/* HEADER */}
@@ -198,6 +197,6 @@ export default function DemografiDetail() {
            </div>
         </motion.div>
       </div>
-    </AdminLayout>
+    </>
   );
 }

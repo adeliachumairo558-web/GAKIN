@@ -51,3 +51,12 @@ body::-webkit-scrollbar,
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) rgba(255, 255, 255, 0.03);
 }
+
+/* ── Suppress halaman admin page-entry animations ── */
+/* Hanya menonaktifkan animasi masuk halaman (y/opacity dari framer-motion) */
+/* Hover, modal, dan animasi interaktif tetap berjalan normal */
+.admin-page > [style*="opacity"],
+.admin-page > [style*="transform"] {
+  opacity: 1 !important;
+  transform: none !important;
+}

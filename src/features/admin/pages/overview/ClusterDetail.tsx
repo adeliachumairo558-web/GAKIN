@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { AdminLayout } from "../../components/AdminLayout";
 import { motion } from "motion/react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LabelList } from "recharts";
 import { Layers, ArrowLeft, Users2 } from "lucide-react";
@@ -127,8 +126,9 @@ function useClusterData(): AllClusterData {
   });
 
   useEffect(() => {
-    const users = getUsers();
-    const results = getAllKuesionerResults();
+    const load = async () => {
+    const users = await getUsers();
+    const results = await getAllKuesionerResults();
     const currentYear = new Date().getFullYear();
 
     // 4 klasters × 3 types (all/gakin/nonGakin)
@@ -202,6 +202,8 @@ function useClusterData(): AllClusterData {
       gender: build("gender"),
       produktif: build("produktif"),
     });
+    };
+    load();
   }, []);
 
   return data;
@@ -268,7 +270,7 @@ export default function ClusterDetail() {
   const currentData = clusterData[viewMode];
 
   return (
-    <AdminLayout title="Analisis Klaster" headerIcon={<Layers className="w-4 h-4" />}>
+    <>
 
       {/* Back button */}
       <motion.button
@@ -458,6 +460,6 @@ export default function ClusterDetail() {
         })}
       </motion.div>
 
-    </AdminLayout>
+    </>
   );
 }

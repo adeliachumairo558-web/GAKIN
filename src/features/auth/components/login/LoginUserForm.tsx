@@ -17,7 +17,7 @@ export function LoginUserForm({ nik, onChange, onSubmit, onRegister }: LoginUser
           <User className="w-8 h-8 text-blue-700 dark:text-blue-400" />
         </div>
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-1">Selamat Datang</h1>
-        <p className="text-gray-500 dark:text-gray-300 text-sm"><i>Sudah siap berkembang dengan BRIDA-STEP</i> ?</p>
+        <p className="text-gray-500 dark:text-gray-300 text-sm"><i>Silahkan masukkan NIK untuk memulai</i></p>
       </div>
 
       {/* Form */}

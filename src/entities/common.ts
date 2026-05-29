@@ -8,7 +8,7 @@ export const AGAMA_OPTIONS = [
 ];
 
 export const PENDIDIKAN_OPTIONS = [
-  "SD", "SMP", "SMA / SMK", "D1", "D2", "D3", "D4 / S1 Terapan", "S1", "S2", "S3",
+  "Tidak Lulus SD", "SD", "SMP", "SMA / SMK", "D1", "D2", "D3", "D4 / S1 Terapan", "S1", "S2", "S3",
 ];
 
 export const SUKU_OPTIONS = [

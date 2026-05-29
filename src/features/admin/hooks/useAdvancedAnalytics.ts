@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { getUsers, getAllKuesionerResults } from "../../../services/StorageService";
+import { useState, useEffect, useCallback } from "react";
+import { getUsers, getAllKuesionerResults, isCamatRole, getCurrentKecamatan } from "../../../services/StorageService";
 import { calcFullScore } from "../../../services/ScoringService";
 
 export type MonthlyTrend = {
@@ -39,9 +39,23 @@ export function useAdvancedAnalytics() {
     educationData: [] as any[],
   });
 
-  useEffect(() => {
-    const users = getUsers();
-    const results = getAllKuesionerResults();
+  const recalculate = useCallback(async () => {
+    const isCamat = isCamatRole();
+    const camatKec = getCurrentKecamatan().trim().toUpperCase();
+
+    let users = await getUsers();
+    let results = await getAllKuesionerResults();
+
+    // Filter by kecamatan for camat role
+    if (isCamat && camatKec) {
+      const camatNiks = new Set(
+        users
+          .filter(u => (u.kecamatanKtp || "").trim().toUpperCase() === camatKec)
+          .map(u => u.nik)
+      );
+      users   = users.filter(u => camatNiks.has(u.nik));
+      results = results.filter(r => camatNiks.has(r.nik));
+    }
 
     let totalObj = 0;
 
@@ -180,6 +194,19 @@ export function useAdvancedAnalytics() {
       educationData: [] // Mock or calculate later if needed
     });
   }, []);
+
+  useEffect(() => {
+    recalculate();
+
+    // Listen for storage changes (same-tab via dispatchEvent, cross-tab natively)
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === "users" || e.key === "kuesioner_results") {
+        recalculate();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [recalculate]);
 
   return data;
 }

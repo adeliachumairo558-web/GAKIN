@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router";
 import { ClipboardList, Users, MapPin } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
-import { getUsers, getKuesionerResult } from "../../../../../services/StorageService";
+import { useEffect, useState, useCallback } from "react";
+import { getUsers, getKuesionerResult, isCamatRole, getCurrentKecamatan } from "../../../../../services/StorageService";
 import type { UserRecord } from "../../../../../services/StorageService";
 import { calcFullScore } from "../../../../../services/ScoringService";
 
@@ -28,21 +28,33 @@ function getRelativeTime(timestamp: number): string {
   return `${Math.floor(diffInSeconds / 86400)} hari lalu`;
 }
 
-export function RecentSubmissionsTable() {
-  const navigate = useNavigate();  const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+function toTitleCase(str: string): string {
+  if (!str) return str;
+  return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
 
-  useEffect(() => {
-    // Build real data from StorageService
-    const users = getUsers();
+export function RecentSubmissionsTable() {
+  const navigate = useNavigate();
+  const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const isCamat = isCamatRole();
+  const camatKec = getCurrentKecamatan().trim().toUpperCase();
+
+  const buildSubmissions = useCallback(async () => {
+    let users = await getUsers();
+
+    // Filter by kecamatan for camat role
+    if (isCamat && camatKec) {
+      users = users.filter(u =>
+        (u.kecamatanKtp || "").trim().toUpperCase() === camatKec
+      );
+    }
+
     const filledUsers: SubmissionItem[] = [];
 
-    users.forEach((u: UserRecord) => {
-      const result = getKuesionerResult(u.nik);
+    for (const u of users) {
+      const result = await getKuesionerResult(u.nik);
       if (result) {
-        // Parse date from result.tanggal (ISO string)
         const ts = new Date(result.tanggal).getTime();
-
-        // Use real ScoringService to determine cluster
         const scoreResult = calcFullScore(result.data);
         const klaster = `Klaster ${scoreResult.kluster}`;
 
@@ -56,12 +68,25 @@ export function RecentSubmissionsTable() {
           timestamp: ts,
         });
       }
-    });
+    }
 
     // Sort descending by timestamp and take top 5
     filledUsers.sort((a, b) => b.timestamp - a.timestamp);
     setSubmissions(filledUsers.slice(0, 5));
-  }, []);
+  }, [isCamat, camatKec]);
+
+  useEffect(() => {
+    buildSubmissions();
+
+    // Listen for storage changes (same-tab via dispatchEvent, cross-tab natively)
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === "users" || e.key === "kuesioner_results") {
+        buildSubmissions();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [buildSubmissions]);
 
   const cardBg = "bg-white/95 border-gray-300 shadow-md shadow-gray-200/50";
   const textPrimary = "text-gray-900";
@@ -78,8 +103,11 @@ export function RecentSubmissionsTable() {
           <h3 className={`font-bold flex items-center gap-2 mb-1 ${textPrimary}`}>
             <ClipboardList className="w-5 h-5 text-blue-500" /> Data Responden Terbaru (Sudah Mengisi)
           </h3>
-          <p className={`text-sm ${textSecondary}`}>5 responden terakhir yang telah menyelesaikan kuesioner</p>
+          <p className={`text-sm ${textSecondary}`}>
+            5 responden terakhir{isCamat && camatKec ? ` di Kecamatan ${camatKec.replace(/\b\w/g, c => c.toUpperCase())}` : ""} yang telah menyelesaikan kuesioner
+          </p>
         </div>
+        {/* Camat: navigate to status-kuesioner which is filtered; admin: same */}
         <button onClick={() => navigate("/admin/status-kuesioner")}
           className={`text-sm font-medium px-4 py-2 rounded-lg transition-all ${"text-white bg-gray-900 hover:bg-black border border-gray-800 shadow-sm"}`}>
           Lihat Semua
@@ -97,8 +125,7 @@ export function RecentSubmissionsTable() {
         {submissions.length > 0 ? (
           submissions.map((item, i) => (
             <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + (i * 0.1) }}
-              key={item.nik} className={`grid grid-cols-12 gap-4 px-6 py-4 items-center transition-colors group cursor-pointer ${rowHover}`}
-              onClick={() => navigate(`/admin/respondent/${item.nik}`)}
+            key={item.nik} className={`grid grid-cols-12 gap-4 px-6 py-4 items-center transition-colors ${rowHover}`}
             >
               <div className="col-span-4 sm:col-span-4 flex items-center gap-4">
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 border 
@@ -110,17 +137,17 @@ export function RecentSubmissionsTable() {
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className={`text-sm font-bold group-hover:text-blue-500 transition-colors truncate max-w-[120px] sm:max-w-[200px] ${textPrimary}`}>{item.name}</p>
+                  <p className={`text-sm font-bold truncate max-w-[120px] sm:max-w-[200px] ${textPrimary}`}>{toTitleCase(item.name)}</p>
                   <p className={`text-xs font-medium mt-0.5 font-mono ${textSecondary}`}>{item.nik.replace(/(.{4}).*(.{4})/, "$1****$2")}</p>
                 </div>
               </div>
               
               <div className={`col-span-3 sm:col-span-3 flex items-center gap-2 text-sm truncate ${textSecondary}`}>
-                <MapPin className="w-4 h-4 text-gray-400 shrink-0" /> {item.kecamatan}
+                <MapPin className="w-4 h-4 text-gray-400 shrink-0" /> {toTitleCase(item.kecamatan)}
               </div>
 
               <div className={`col-span-3 sm:col-span-3 flex items-center gap-2 text-sm truncate ${textSecondary}`}>
-                <MapPin className="w-4 h-4 text-gray-400/50 shrink-0" /> {item.kelurahan}
+                <MapPin className="w-4 h-4 text-gray-400/50 shrink-0" /> {toTitleCase(item.kelurahan)}
               </div>
 
               <div className="col-span-2 sm:col-span-2 text-right">

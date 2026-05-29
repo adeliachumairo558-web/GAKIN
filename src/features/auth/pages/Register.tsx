@@ -4,7 +4,7 @@ import {
   User, Phone, BookOpen, Heart, Users, Calendar, MapPin, Home, Briefcase, Loader2, CheckCircle2, ChevronLeft
 } from "lucide-react";
 import { SearchableSelect } from "../../../components/shared/SearchableSelect";
-import { KOTA_KABUPATEN_INDONESIA } from "../../../data/indonesiaData";
+import { KOTA_KABUPATEN_INDONESIA } from "../../../data/indonesiaData"; // still used for tempatLahir field
 import { AGAMA_OPTIONS, PENDIDIKAN_OPTIONS, SUKU_OPTIONS } from "../../../entities/common";
 import { saveUser, findUserByNIK } from "../../../services/StorageService";
 import type { UserRecord } from "../../../services/StorageService";
@@ -76,7 +76,7 @@ export default function Register() {
     if (!/^\d+$/.test(formData.nik)) return showError("NIK wajib berisi angka saja");
     if (formData.nik.length !== 16) return showError("NIK wajib 16 digit angka");
     
-    if (findUserByNIK(formData.nik)) return showError("NIK yang Anda masukkan sudah terdaftar di sistem kami.");
+    if (await findUserByNIK(formData.nik)) return showError("NIK yang Anda masukkan sudah terdaftar di sistem kami.");
 
     setIsLocatingData(true);
     const dinsosData = await checkDinsosData(formData.nik);
@@ -153,7 +153,7 @@ export default function Register() {
       if (!formData.gantiUsaha)                                      return err("Harap pilih Berapa Kali Ganti Usaha!");
     }
 
-    if (findUserByNIK(formData.nik)) return err("NIK yang Anda masukkan sudah terdaftar di sistem kami.");
+    if (await findUserByNIK(formData.nik)) return err("NIK yang Anda masukkan sudah terdaftar di sistem kami.");
 
     // Final safety check against Dinas Sosial (blocks GAKIN trying to bypass via Luar Surabaya)
     const dinsosData = await checkDinsosData(formData.nik);
@@ -162,7 +162,7 @@ export default function Register() {
     }
 
     const newUser: UserRecord = { ...formData, isSurabaya: isSurabayaFlow === true, gakinStatus: "Non-GAKIN" };
-    saveUser(newUser);
+    await saveUser(newUser);
     setShowSuccess(true);
   };
 

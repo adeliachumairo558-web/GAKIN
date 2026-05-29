@@ -69,13 +69,11 @@ export function ClusterProportionDetails() {
                           <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block" />
                           <span className={textSecondary}>GAKIN</span>
                           <span className={`font-bold ${textPrimary}`}>{gakinPct}%</span>
-                          <span className="text-gray-400">({c.gakin})</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full bg-violet-400 inline-block" />
                           <span className={textSecondary}>Non-GAKIN</span>
                           <span className={`font-bold ${textPrimary}`}>{nonGakinPct}%</span>
-                          <span className="text-gray-400">({c.nonGakin})</span>
                         </div>
                       </div>
                     </>

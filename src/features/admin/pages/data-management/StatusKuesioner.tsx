@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { Search, ClipboardList, Users, SlidersHorizontal, Check, MapPin, ChevronDown, Filter, X } from "lucide-react";
-import { AdminLayout } from "../../components/AdminLayout";
+import { Search, ClipboardList, Users, SlidersHorizontal, Check, MapPin, ChevronDown, Filter, X, Download, AlertTriangle } from "lucide-react";
+
 import { motion, AnimatePresence } from "motion/react";
 import { getKuesionerResult } from "../../../../services/StorageService";
 import { getDataItems, type DataItem as RawDataItem } from "../../../../data/mockRespondents";
+import { getKelurahanByKecamatan, getKecamatanByKota } from "../../../../data/wilayahData";
 
 interface DataItem {
   nik: string;
@@ -19,104 +20,148 @@ interface DataItem {
   hasFilledKuesioner: boolean;
 }
 
-function buildDataItems(): DataItem[] {
-  const rawItems = getDataItems();
-  return rawItems.map((u): DataItem => ({
-    nik:      u.nik,
-    nama:     u.nama,
-    kecamatan: u.kecamatan || "-",
-    kelurahan: u.kelurahan || "-",
-    type:     u.type as "GAKIN" | "Non-GAKIN",
-    usia:     u.usia,
-    jenisKelamin: u.jenisKelamin || "-",
-    phone:    u.phone || "-",
-    pendidikan: u.pendidikan || "-",
-    agama:    u.agama || "-",
-    hasFilledKuesioner: Boolean(getKuesionerResult(u.nik)),
-  }));
+function toTitleCase(str: string): string {
+  if (!str) return str;
+  return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+async function buildDataItems(): Promise<DataItem[]> {
+  const rawItems = await getDataItems();
+  const items: DataItem[] = [];
+  for (const u of rawItems) {
+    const result = await getKuesionerResult(u.nik);
+    items.push({
+      nik:      u.nik,
+      nama:     u.nama,
+      kecamatan: u.kecamatan || "-",
+      kelurahan: u.kelurahan || "-",
+      type:     u.type as "GAKIN" | "Non-GAKIN",
+      usia:     u.usia,
+      jenisKelamin: u.jenisKelamin || "-",
+      phone:    u.phone || "-",
+      pendidikan: u.pendidikan || "-",
+      agama:    u.agama || "-",
+      hasFilledKuesioner: Boolean(result),
+    });
+  }
+  return items;
 }
 
 type ColumnKey = "nama" | "nik" | "kecamatan" | "kelurahan" | "type" | "usia" | "jenisKelamin" | "phone" | "pendidikan" | "agama" | "status";
 const ALL_COLUMNS: { key: ColumnKey; label: string; sortable?: boolean }[] = [
-  { key: "nama", label: "Nama Lengkap", sortable: true },
-  { key: "nik", label: "NIK", sortable: true },
-  { key: "type", label: "Tipe Data" },
-  { key: "usia", label: "Usia" },
-  { key: "jenisKelamin", label: "Jenis Kelamin" },
-  { key: "kecamatan", label: "Kecamatan" },
-  { key: "kelurahan", label: "Kelurahan" },
-  { key: "phone", label: "No. Telepon" },
-  { key: "pendidikan", label: "Pendidikan" },
-  { key: "agama", label: "Agama" },
-  { key: "status", label: "Status Kuesioner" },
+  { key: "nama",        label: "Nama Lengkap",  sortable: true },
+  { key: "nik",         label: "NIK",            sortable: true },
+  { key: "kecamatan",   label: "Kecamatan" },
+  { key: "kelurahan",   label: "Kelurahan" },
+  { key: "type",        label: "Tipe Data" },
+  { key: "usia",        label: "Usia" },
+  { key: "jenisKelamin",label: "Jenis Kelamin" },
+  { key: "phone",       label: "No. Telepon" },
+  { key: "pendidikan",  label: "Pendidikan" },
+  { key: "agama",       label: "Agama" },
+  { key: "status",      label: "Status Kuesioner" },
 ];
 
-const DEFAULT_VISIBLE = new Set<ColumnKey>(["nama", "nik", "kecamatan", "type", "status"]);
+type StatusFilterTab = "Keseluruhan" | "Sudah Mengisi" | "Belum Mengisi";
+const STATUS_FILTER_OPTIONS: { key: StatusFilterTab; label: string }[] = [
+  { key: "Keseluruhan", label: "Keseluruhan" },
+  { key: "Sudah Mengisi", label: "Sudah Mengisi" },
+  { key: "Belum Mengisi", label: "Belum Mengisi" },
+];
+
+const DEFAULT_VISIBLE = new Set<ColumnKey>(["nama", "nik", "kecamatan", "kelurahan", "type", "status"]);
+
+const SURABAYA_KECAMATANS = getKecamatanByKota("Kota Surabaya", "Jawa Timur");
 
 export default function StatusKuesioner() {
   const [searchTerm, setSearchTerm] = useState("");
   const [sortCol, setSortCol] = useState<ColumnKey | "">("");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
-  const [visibleColsSet, setVisibleColsSet] = useState<Set<ColumnKey>>(new Set(DEFAULT_VISIBLE));
+  const [visibleColsSet, setVisibleColsSet] = useState<Set<ColumnKey>>(() => {
+    try {
+      const saved = localStorage.getItem("viz_cols_statuskuesioner");
+      if (saved) {
+        const arr = JSON.parse(saved) as ColumnKey[];
+        const valid = arr.filter(k => ALL_COLUMNS.some(c => c.key === k));
+        if (valid.length > 0) return new Set<ColumnKey>(valid);
+      }
+    } catch {}
+    return new Set<ColumnKey>(DEFAULT_VISIBLE);
+  });
   const [showColDropdown, setShowColDropdown] = useState(false);
   const colDropdownRef = useRef<HTMLDivElement>(null);
 
-  const [kecFilter, setKecFilter] = useState<string>("");
-  const [kelFilter, setKelFilter] = useState<string>("");
-  const [typeFilter, setTypeFilter] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  useEffect(() => {
+    localStorage.setItem("viz_cols_statuskuesioner", JSON.stringify([...visibleColsSet]));
+  }, [visibleColsSet]);
 
-  const [showKecDropdown, setShowKecDropdown] = useState(false);
-  const [showKelDropdown, setShowKelDropdown] = useState(false);
-  const [showTypeDropdown, setShowTypeDropdown] = useState(false);
-  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [activeStatusTab, setActiveStatusTab] = useState<StatusFilterTab>("Keseluruhan");
 
-  const kecBtnRef = useRef<HTMLButtonElement>(null);
-  const kelBtnRef = useRef<HTMLButtonElement>(null);
-  const typeBtnRef = useRef<HTMLButtonElement>(null);
-  const statusBtnRef = useRef<HTMLButtonElement>(null);
+  const [showErrorAlert, setShowErrorAlert] = useState(false);
+  const [errorAlertMessage, setErrorAlertMessage] = useState("");
+  const [isErrorAlertExiting, setIsErrorAlertExiting] = useState(false);
 
-  const kecDropdownRef = useRef<HTMLDivElement>(null);
-  const kelDropdownRef = useRef<HTMLDivElement>(null);
-  const typeDropdownRef = useRef<HTMLDivElement>(null);
-  const statusDropdownRef = useRef<HTMLDivElement>(null);
+  const triggerErrorAlert = (msg: string) => {
+    setErrorAlertMessage(msg);
+    setShowErrorAlert(true);
+    setIsErrorAlertExiting(false);
+    setTimeout(() => setIsErrorAlertExiting(true), 3500);
+    setTimeout(() => { setShowErrorAlert(false); setIsErrorAlertExiting(false); }, 4000);
+  };
 
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const ROWS_OPTIONS = [10, 25, 50];
 
+  const [kecFilter, setKecFilter] = useState<string>("");
+  const [kelFilter, setKelFilter] = useState<string>("");
+  const [typeFilter, setTypeFilter] = useState<string>("");
+
+  const [showKecDropdown, setShowKecDropdown] = useState(false);
+  const [showKelDropdown, setShowKelDropdown] = useState(false);
+  const [showTypeDropdown, setShowTypeDropdown] = useState(false);
+
+  const kecBtnRef = useRef<HTMLButtonElement>(null);
+  const kelBtnRef = useRef<HTMLButtonElement>(null);
+  const typeBtnRef = useRef<HTMLButtonElement>(null);
+
+  const kecDropdownRef = useRef<HTMLDivElement>(null);
+  const kelDropdownRef = useRef<HTMLDivElement>(null);
+  const typeDropdownRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (colDropdownRef.current && !colDropdownRef.current.contains(target)) setShowColDropdown(false);
-      if (kecDropdownRef.current && !kecDropdownRef.current.contains(target) && kecBtnRef.current && !kecBtnRef.current.contains(target)) {
-        setShowKecDropdown(false);
-      }
-      if (kelDropdownRef.current && !kelDropdownRef.current.contains(target) && kelBtnRef.current && !kelBtnRef.current.contains(target)) {
-        setShowKelDropdown(false);
-      }
-      if (typeDropdownRef.current && !typeDropdownRef.current.contains(target) && typeBtnRef.current && !typeBtnRef.current.contains(target)) {
-        setShowTypeDropdown(false);
-      }
-      if (statusDropdownRef.current && !statusDropdownRef.current.contains(target) && statusBtnRef.current && !statusBtnRef.current.contains(target)) {
-        setShowStatusDropdown(false);
-      }
+      if (kecDropdownRef.current && !kecDropdownRef.current.contains(target) && kecBtnRef.current && !kecBtnRef.current.contains(target)) setShowKecDropdown(false);
+      if (kelDropdownRef.current && !kelDropdownRef.current.contains(target) && kelBtnRef.current && !kelBtnRef.current.contains(target)) setShowKelDropdown(false);
+      if (typeDropdownRef.current && !typeDropdownRef.current.contains(target) && typeBtnRef.current && !typeBtnRef.current.contains(target)) setShowTypeDropdown(false);
+    };
+    const handleScroll = (e: Event) => {
+      const target = e.target as Node;
+      const openRefs = [kecDropdownRef.current, kelDropdownRef.current, typeDropdownRef.current].filter(Boolean);
+      const isInsideDropdown = openRefs.some(ref => ref && ref.contains(target));
+      if (!isInsideDropdown) { setShowKecDropdown(false); setShowKelDropdown(false); setShowTypeDropdown(false); }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    window.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
   }, []);
 
-  const [allData, setAllData] = useState<DataItem[]>(() => buildDataItems());
+  const [allData, setAllData] = useState<DataItem[]>([]);
 
   // Real-time sync: refresh when localStorage changes or tab regains focus
   useEffect(() => {
-    setAllData(buildDataItems());
+    buildDataItems().then(setAllData);
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "users") setAllData(buildDataItems());
+      if (e.key === "users") buildDataItems().then(setAllData);
     };
     const onVisibility = () => {
-      if (document.visibilityState === "visible") setAllData(buildDataItems());
+      if (document.visibilityState === "visible") buildDataItems().then(setAllData);
     };
     window.addEventListener("storage", onStorage);
     document.addEventListener("visibilitychange", onVisibility);
@@ -128,6 +173,7 @@ export default function StatusKuesioner() {
 
   const userRole = localStorage.getItem("role");
   const adminKecamatan = localStorage.getItem("adminKecamatan");
+  const isCamat = userRole === "camat";
 
   let filteredData = allData.filter((item: DataItem) => {
     if (userRole === "camat" && adminKecamatan) {
@@ -136,13 +182,32 @@ export default function StatusKuesioner() {
     if (kecFilter && item.kecamatan !== kecFilter) return false;
     if (kelFilter && item.kelurahan !== kelFilter) return false;
     if (typeFilter && item.type !== typeFilter) return false;
-    if (statusFilter === "Sudah Mengisi" && !item.hasFilledKuesioner) return false;
-    if (statusFilter === "Belum Mengisi" && item.hasFilledKuesioner) return false;
+    if (activeStatusTab === "Sudah Mengisi" && !item.hasFilledKuesioner) return false;
+    if (activeStatusTab === "Belum Mengisi" && item.hasFilledKuesioner) return false;
     return item.nama.toLowerCase().includes(searchTerm.toLowerCase()) || item.nik.includes(searchTerm);
   });
 
-  const allKecamatans = [...new Set(allData.map(d => d.kecamatan))].sort();
-  const allKelurahans = [...new Set(allData.map(d => d.kelurahan))].sort();
+  const allKecamatans = SURABAYA_KECAMATANS;
+  // Cascading: kelurahan list follow selected kecamatan
+  const availableKelurahans = kecFilter
+    ? getKelurahanByKecamatan(kecFilter, "Kota Surabaya", "Jawa Timur")
+    : [...new Set(allData.map(d => d.kelurahan))].sort();
+
+  // Auto-set kecamatan when kelurahan is chosen first
+  const handleKelFilterSelect = (kel: string) => {
+    setKelFilter(kel);
+    setShowKelDropdown(false);
+    setCurrentPage(1);
+    if (!kecFilter && kel) {
+      for (const kec of SURABAYA_KECAMATANS) {
+        const kels = getKelurahanByKecamatan(kec, "Kota Surabaya", "Jawa Timur");
+        if (kels.map(k => k.toLowerCase()).includes(kel.toLowerCase())) {
+          setKecFilter(kec);
+          break;
+        }
+      }
+    }
+  };
 
   if (sortCol) {
     filteredData = [...filteredData].sort((a: DataItem, b: DataItem) => {
@@ -218,10 +283,10 @@ export default function StatusKuesioner() {
 
   const renderCellContent = (item: DataItem, col: ColumnKey) => {
     switch (col) {
-      case "nama": return <p className={`font-semibold transition-colors ${"text-gray-800 group-hover:text-blue-600"}`}>{item.nama}</p>;
+      case "nama": return <p className={`font-semibold text-gray-800`}>{toTitleCase(String(item.nama))}</p>;
       case "nik": return <span className={`font-mono text-xs shadow-sm px-2 py-1 rounded-md border ${"bg-gray-50 text-gray-600 border-gray-200"}`}>{item.nik}</span>;
-      case "kecamatan": return <div className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-gray-400" /><span className={textSecondary}>{item.kecamatan}</span></div>;
-      case "kelurahan": return <span className={textSecondary}>{item.kelurahan}</span>;
+      case "kecamatan": return <div className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-gray-400" /><span className={textSecondary}>{toTitleCase(String(item.kecamatan))}</span></div>;
+      case "kelurahan": return <span className={textSecondary}>{toTitleCase(String(item.kelurahan))}</span>;
       case "type": return <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border backdrop-blur-sm shadow-sm ${item.type === "GAKIN" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" : "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"}`}>{item.type}</span>;
       case "usia": return <span className={textSecondary}>{item.usia ? `${item.usia} thn` : "-"}</span>;
       case "jenisKelamin": return <span className={textSecondary}>{item.jenisKelamin || "-"}</span>;
@@ -240,9 +305,48 @@ export default function StatusKuesioner() {
     }
   };
 
+  const handleExportSK = () => {
+    if (filteredData.length === 0) {
+      triggerErrorAlert("Maaf, tidak ada data yang bisa di ekspor karena data kosong.");
+      return;
+    }
+    const colLabelMap: Record<string, string> = {
+      nama: "Nama Lengkap", nik: "NIK", kecamatan: "Kecamatan", kelurahan: "Kelurahan",
+      type: "Tipe Data", usia: "Usia", jenisKelamin: "Jenis Kelamin", phone: "No. Telepon",
+      pendidikan: "Pendidikan", agama: "Agama", status: "Status Kuesioner",
+    };
+    import("xlsx").then(XLSX => {
+      const rows = filteredData.map((item, i) => {
+        const row: Record<string, string | number> = { No: i + 1 };
+        displayCols.forEach(col => {
+          const label = colLabelMap[col] || col;
+          if (col === "status") row[label] = item.hasFilledKuesioner ? "Sudah Mengisi" : "Belum Mengisi";
+          else row[label] = (item as unknown as Record<string, unknown>)[col] as string | number ?? "-";
+        });
+        return row;
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Status Kuesioner");
+      XLSX.writeFile(wb, `Status_Kuesioner_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    });
+  };
+
   return (
-    <AdminLayout title="Status Kuesioner Responden" headerIcon={<ClipboardList className="w-4 h-4" />}>
+    <>
       
+      {/* ── ERROR ALERT ── */}
+      {showErrorAlert && (
+        <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[151] w-[90%] max-w-sm transition-all duration-500 ease-in-out ${isErrorAlertExiting ? 'opacity-0 -translate-y-8 blur-sm scale-95' : 'animate-bounce-in opacity-100 translate-y-0 blur-none scale-100'}`}>
+          <div className="backdrop-blur-xl border border-red-500/40 shadow-2xl shadow-red-900/20 rounded-2xl p-4 flex items-start gap-4 bg-red-900/30">
+            <div className="p-2 rounded-xl backdrop-blur-md border shadow-inner flex-shrink-0 bg-red-100 border-red-200"><AlertTriangle className="w-6 h-6 text-red-600" /></div>
+            <div className="flex-1">
+              <h3 className="text-white font-bold text-sm mb-1">Ekspor Gagal</h3>
+              <p className="text-red-100 text-xs font-medium leading-relaxed">{errorAlertMessage}</p>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ── HEADER SUMMARY ── */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
         <h1 className={`text-2xl font-bold mb-2 flex items-center gap-3 ${textPrimary}`}>
@@ -259,37 +363,102 @@ export default function StatusKuesioner() {
         </p>
       </motion.div>
 
-      {/* ── SEARCH BAR & COLUMNS ── */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-        <div className="relative w-full sm:max-w-md group">
+      {/* ── STATUS FILTER TABS ── */}
+      <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="shadow-sm backdrop-blur-xl rounded-xl p-1.5 flex items-center gap-1 border bg-white/80 border-gray-200">
+          <ClipboardList className={`w-4 h-4 mx-2 text-gray-500`} />
+          {STATUS_FILTER_OPTIONS.map((opt) => (
+            <button key={opt.key} onClick={() => { setActiveStatusTab(opt.key); setCurrentPage(1); }}
+              className={`relative px-5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
+                activeStatusTab === opt.key ? "text-blue-600" : "text-gray-500 hover:text-blue-600"
+              }`}>
+              {activeStatusTab === opt.key && (
+                <motion.div
+                  layoutId="active-statuskues-filter"
+                  initial={false}
+                  className="absolute inset-0 rounded-lg bg-blue-500/15 border border-blue-500/20 shadow-sm backdrop-blur-md"
+                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                />
+              )}
+              <span className="relative z-10">{opt.label}</span>
+            </button>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* ── SEARCH BAR + KEC/KEL FILTERS ── */}
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+        <div className="relative w-full sm:max-w-xs group">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-blue-500 transition-colors" />
-          <input type="text" placeholder="Cari NIK atau nama..." value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+          <input type="text" placeholder="Cari Nama atau NIK..." value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
             className={`w-full pl-10 pr-4 py-2.5 shadow-sm backdrop-blur-md rounded-xl focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 text-sm transition-all outline-none border ${inputBg}`} />
         </div>
-        
-        <div className="flex items-center gap-3">
-          {(kecFilter || kelFilter || typeFilter || statusFilter) && (
-            <button onClick={() => { setKecFilter(""); setKelFilter(""); setTypeFilter(""); setStatusFilter(""); setCurrentPage(1); }}
-              className="text-xs text-blue-500 hover:text-blue-400 transition-colors flex items-center gap-1"><X className="w-3 h-3" /> Reset filter</button>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Kecamatan filter */}
+          {!isCamat && (
+            <button ref={kecBtnRef}
+              onClick={() => { setShowKecDropdown(v => !v); setShowKelDropdown(false); setShowTypeDropdown(false); }}
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border shadow-sm transition-all ${
+                kecFilter ? "bg-blue-500/10 border-blue-400/40 text-blue-600" : btnOutline
+              }`}>
+              <MapPin className="w-3.5 h-3.5" />
+              {kecFilter || "Kecamatan"}
+              {kecFilter && (
+                <span onClick={(e) => { e.stopPropagation(); setKecFilter(""); setKelFilter(""); setCurrentPage(1); }}
+                  className="ml-1 p-0.5 rounded-full hover:bg-blue-500/20 text-blue-400 hover:text-blue-600 transition-colors cursor-pointer">
+                  <X className="w-3 h-3" />
+                </span>
+              )}
+              {!kecFilter && <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
           )}
+
+          {/* Kelurahan filter */}
+          <button ref={kelBtnRef}
+            onClick={() => { setShowKelDropdown(v => !v); setShowKecDropdown(false); setShowTypeDropdown(false); }}
+            disabled={!kecFilter && !isCamat}
+            className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border shadow-sm transition-all ${
+              kelFilter ? "bg-blue-500/10 border-blue-400/40 text-blue-600" :
+              (!kecFilter && !isCamat) ? "opacity-40 cursor-not-allowed " + btnOutline : btnOutline
+            }`}>
+            <Filter className="w-3.5 h-3.5" />
+            {kelFilter || "Kelurahan"}
+            {kelFilter && (
+              <span onClick={(e) => { e.stopPropagation(); setKelFilter(""); setCurrentPage(1); }}
+                className="ml-1 p-0.5 rounded-full hover:bg-blue-500/20 text-blue-400 hover:text-blue-600 transition-colors cursor-pointer">
+                <X className="w-3 h-3" />
+              </span>
+            )}
+            {!kelFilter && <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          {/* Hide Export for camat (view-only) */}
+          {!isCamat && (
+            <button onClick={handleExportSK}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shadow-sm backdrop-blur-md border transition-all bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700 hover:shadow-lg hover:shadow-emerald-500/20`}>
+              <Download className="w-3.5 h-3.5" /> Export Excel
+            </button>
+          )}
+
           <div className="relative" ref={colDropdownRef}>
             <button onClick={() => setShowColDropdown(!showColDropdown)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm backdrop-blur-md border transition-all ${btnOutline}`}>
-              <SlidersHorizontal className="w-4 h-4" /> Columns
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shadow-sm backdrop-blur-md border transition-all ${btnOutline}`}>
+              <SlidersHorizontal className="w-3.5 h-3.5" /> Columns
             </button>
             <AnimatePresence>
               {showColDropdown && (
                 <motion.div initial={{ opacity: 0, y: -5, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -5, scale: 0.95 }} transition={{ duration: 0.15 }}
-                  className={`absolute right-0 top-full mt-2 w-56 shadow-2xl backdrop-blur-2xl border rounded-2xl z-50 py-2 overflow-hidden ${bgCard}`}>
-                  <p className={`px-4 py-2 text-xs font-bold uppercase tracking-wider border-b mb-1 ${textSecondary} ${borderCol}`}>Toggle columns</p>
-                  <div className="overflow-y-auto max-h-[50vh]">
+                  className="absolute right-0 top-full mt-2 w-44 shadow-2xl rounded-2xl z-50 py-1.5 overflow-hidden bg-white/70 backdrop-blur-2xl border border-white/60 shadow-gray-200/60">
+                  <p className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider border-b mb-0.5 ${textSecondary} border-gray-200/60`}>Toggle Columns</p>
+                  <div className="max-h-48 overflow-y-auto">
                     {availableColumns.map(col => (
                       <button key={col.key} onClick={() => toggleColumn(col.key)}
-                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-3 hover:bg-gray-50`}>
-                        <div className={`w-4 h-4 rounded-md border flex items-center justify-center transition-all ${visibleColsSet.has(col.key) ? "bg-blue-500/80 border-blue-500/50 shadow-sm" : `border-gray-300 ${"bg-white"}`}`}>
-                          {visibleColsSet.has(col.key) && <Check className="w-3 h-3 text-white" />}
+                        className={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center gap-2.5 hover:bg-white/80`}>
+                        <div className={`w-4 h-4 rounded border flex items-center justify-center transition-all flex-shrink-0 ${visibleColsSet.has(col.key) ? "bg-blue-500/80 border-blue-500/50 shadow-sm" : "border-gray-300 bg-white/60"}`}>
+                          {visibleColsSet.has(col.key) && <Check className="w-2.5 h-2.5 text-white" />}
                         </div>
-                        <span className={visibleColsSet.has(col.key) ? textPrimary : textSecondary}>{col.label}</span>
+                        <span className={`${visibleColsSet.has(col.key) ? textPrimary : textSecondary} text-[12px]`}>{col.label}</span>
                       </button>
                     ))}
                   </div>
@@ -297,22 +466,49 @@ export default function StatusKuesioner() {
               )}
             </AnimatePresence>
           </div>
+
+          <span className={`text-sm font-medium ${textSecondary}`}>{filteredData.length} data</span>
         </div>
       </div>
+
+      {/* ── ACTIVE FILTER CHIPS ── */}
+      {(kecFilter || kelFilter || searchTerm.trim()) && (
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          {kecFilter && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium">
+              {toTitleCase(kecFilter)}
+              <button onClick={() => { setKecFilter(""); setKelFilter(""); setCurrentPage(1); }} className="ml-0.5 rounded-full p-0.5 hover:bg-blue-100 text-blue-400 hover:text-blue-600 transition-colors"><X className="w-3 h-3" /></button>
+            </span>
+          )}
+          {kelFilter && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium">
+              {toTitleCase(kelFilter)}
+              <button onClick={() => { setKelFilter(""); setCurrentPage(1); }} className="ml-0.5 rounded-full p-0.5 hover:bg-blue-100 text-blue-400 hover:text-blue-600 transition-colors"><X className="w-3 h-3" /></button>
+            </span>
+          )}
+          {searchTerm.trim() && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-medium">
+              "{searchTerm}"
+              <button onClick={() => { setSearchTerm(""); setCurrentPage(1); }} className="ml-0.5 rounded-full p-0.5 hover:bg-blue-100 text-blue-400 hover:text-blue-600 transition-colors"><X className="w-3 h-3" /></button>
+            </span>
+          )}
+          <button onClick={() => { setKecFilter(""); setKelFilter(""); setSearchTerm(""); setCurrentPage(1); }} className="text-xs text-red-500 hover:text-red-700 font-medium ml-1">Reset</button>
+        </div>
+      )}
 
       {/* ── FIXED FILTER DROPDOWNS ── */}
       {showKecDropdown && (
         <div ref={kecDropdownRef} className="fixed z-[200] w-56 bg-white/95 backdrop-blur-2xl border border-gray-200 rounded-2xl shadow-2xl shadow-gray-300/40 py-2 max-h-60 overflow-y-auto" style={{ top: getDropdownPos(kecBtnRef).top, left: getDropdownPos(kecBtnRef).left }}>
           <p className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400 border-b border-gray-100 mb-1">Kecamatan</p>
-          <button onClick={() => { setKecFilter(""); setShowKecDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${!kecFilter ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>Semua{!kecFilter && <Check className="w-4 h-4 text-blue-500" />}</button>
-          {allKecamatans.map(k => <button key={k} onClick={() => { setKecFilter(k); setShowKecDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${kecFilter === k ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>{k}{kecFilter === k && <Check className="w-4 h-4 text-blue-500" />}</button>)}
+          <button onClick={() => { setKecFilter(""); setKelFilter(""); setShowKecDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${!kecFilter ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>Semua{!kecFilter && <Check className="w-4 h-4 text-blue-500" />}</button>
+          {allKecamatans.map(k => <button key={k} onClick={() => { setKecFilter(k); setKelFilter(""); setShowKecDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${kecFilter === k ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>{toTitleCase(k)}{kecFilter === k && <Check className="w-4 h-4 text-blue-500" />}</button>)}
         </div>
       )}
       {showKelDropdown && (
         <div ref={kelDropdownRef} className="fixed z-[200] w-56 bg-white/95 backdrop-blur-2xl border border-gray-200 rounded-2xl shadow-2xl shadow-gray-300/40 py-2 max-h-60 overflow-y-auto" style={{ top: getDropdownPos(kelBtnRef).top, left: getDropdownPos(kelBtnRef).left }}>
           <p className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400 border-b border-gray-100 mb-1">Kelurahan</p>
           <button onClick={() => { setKelFilter(""); setShowKelDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${!kelFilter ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>Semua{!kelFilter && <Check className="w-4 h-4 text-blue-500" />}</button>
-          {allKelurahans.map(k => <button key={k} onClick={() => { setKelFilter(k); setShowKelDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${kelFilter === k ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>{k}{kelFilter === k && <Check className="w-4 h-4 text-blue-500" />}</button>)}
+          {availableKelurahans.map(k => <button key={k} onClick={() => handleKelFilterSelect(k)} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${kelFilter.toLowerCase() === k.toLowerCase() ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>{toTitleCase(k)}{kelFilter.toLowerCase() === k.toLowerCase() && <Check className="w-4 h-4 text-blue-500" />}</button>)}
         </div>
       )}
       {showTypeDropdown && (
@@ -322,17 +518,9 @@ export default function StatusKuesioner() {
           {["GAKIN", "Non-GAKIN"].map(k => <button key={k} onClick={() => { setTypeFilter(k); setShowTypeDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${typeFilter === k ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>{k}{typeFilter === k && <Check className="w-4 h-4 text-blue-500" />}</button>)}
         </div>
       )}
-      {showStatusDropdown && (
-        <div ref={statusDropdownRef} className="fixed z-[200] w-56 bg-white/95 backdrop-blur-2xl border border-gray-200 rounded-2xl shadow-2xl shadow-gray-300/40 py-2 max-h-60 overflow-y-auto" style={{ top: getDropdownPos(statusBtnRef).top, left: getDropdownPos(statusBtnRef).left }}>
-          <p className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400 border-b border-gray-100 mb-1">Status Kuesioner</p>
-          <button onClick={() => { setStatusFilter(""); setShowStatusDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${!statusFilter ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>Semua{!statusFilter && <Check className="w-4 h-4 text-blue-500" />}</button>
-          {["Sudah Mengisi", "Belum Mengisi"].map(k => <button key={k} onClick={() => { setStatusFilter(k); setShowStatusDropdown(false); setCurrentPage(1); }} className={`w-full text-left px-4 py-2.5 text-sm transition-all flex items-center justify-between ${statusFilter === k ? "text-blue-600 bg-blue-50 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}>{k}{statusFilter === k && <Check className="w-4 h-4 text-blue-500" />}</button>)}
-        </div>
-      )}
-
       {/* ── TABLE ── */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-        className={`shadow-sm backdrop-blur-xl border rounded-2xl overflow-hidden ${bgTableCard}`} onClick={() => { setShowKecDropdown(false); setShowKelDropdown(false); setShowTypeDropdown(false); setShowStatusDropdown(false); }}>
+        className={`shadow-sm backdrop-blur-xl border rounded-2xl overflow-hidden ${bgTableCard}`} onClick={() => { setShowKecDropdown(false); setShowKelDropdown(false); setShowTypeDropdown(false); }}>
         <div className="overflow-x-auto dark-scrollbar pb-2">
           <table className="w-full text-left whitespace-nowrap min-w-[700px]">
             <thead className={`font-semibold text-[13px] ${tableHeader}`}>
@@ -342,50 +530,10 @@ export default function StatusKuesioner() {
                   const colDef = ALL_COLUMNS.find(c => c.key === colKey)!;
                   const isSorted = sortCol === colKey;
 
-                  if (colKey === "kecamatan") {
+                  if (colKey === "kecamatan" || colKey === "kelurahan" || colKey === "type" || colKey === "status") {
                     return (
-                      <th key={colKey} className="px-6 py-4 transition-colors select-none">
-                        <button ref={kecBtnRef} onClick={(e) => { e.stopPropagation(); setShowKecDropdown(!showKecDropdown); setShowKelDropdown(false); setShowTypeDropdown(false); setShowStatusDropdown(false); }}
-                          className="flex items-center gap-1 hover:text-blue-500 transition-colors outline-none text-inherit font-inherit">
-                          {colDef.label} {kecFilter && <span className="text-blue-500 text-[10px]">●</span>}
-                          <Filter className="w-3 h-3 ml-1 text-gray-400" />
-                        </button>
-                      </th>
-                    );
-                  }
-
-                  if (colKey === "kelurahan") {
-                    return (
-                      <th key={colKey} className="px-6 py-4 transition-colors select-none">
-                        <button ref={kelBtnRef} onClick={(e) => { e.stopPropagation(); setShowKelDropdown(!showKelDropdown); setShowKecDropdown(false); setShowTypeDropdown(false); setShowStatusDropdown(false); }}
-                          className="flex items-center gap-1 hover:text-blue-500 transition-colors outline-none text-inherit font-inherit">
-                          {colDef.label} {kelFilter && <span className="text-blue-500 text-[10px]">●</span>}
-                          <Filter className="w-3 h-3 ml-1 text-gray-400" />
-                        </button>
-                      </th>
-                    );
-                  }
-
-                  if (colKey === "type") {
-                    return (
-                      <th key={colKey} className="px-6 py-4 transition-colors select-none">
-                        <button ref={typeBtnRef} onClick={(e) => { e.stopPropagation(); setShowTypeDropdown(!showTypeDropdown); setShowKecDropdown(false); setShowKelDropdown(false); setShowStatusDropdown(false); }}
-                          className="flex items-center gap-1 hover:text-blue-500 transition-colors outline-none text-inherit font-inherit">
-                          {colDef.label} {typeFilter && <span className="text-blue-500 text-[10px]">●</span>}
-                          <Filter className="w-3 h-3 ml-1 text-gray-400" />
-                        </button>
-                      </th>
-                    );
-                  }
-
-                  if (colKey === "status") {
-                    return (
-                      <th key={colKey} className="px-6 py-4 transition-colors select-none">
-                        <button ref={statusBtnRef} onClick={(e) => { e.stopPropagation(); setShowStatusDropdown(!showStatusDropdown); setShowKecDropdown(false); setShowKelDropdown(false); setShowTypeDropdown(false); }}
-                          className="flex items-center gap-1 hover:text-blue-500 transition-colors outline-none text-inherit font-inherit">
-                          {colDef.label} {statusFilter && <span className="text-blue-500 text-[10px]">●</span>}
-                          <Filter className="w-3 h-3 ml-1 text-gray-400" />
-                        </button>
+                      <th key={colKey} className="px-6 py-4">
+                        {colDef.label}
                       </th>
                     );
                   }
@@ -460,6 +608,6 @@ export default function StatusKuesioner() {
           </div>
         </div>
       </motion.div>
-    </AdminLayout>
+    </>
   );
 }

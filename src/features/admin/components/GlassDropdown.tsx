@@ -14,9 +14,10 @@ interface GlassDropdownProps {
   placeholder: string;
   icon?: React.ReactNode;
   className?: string;
+  disabled?: boolean;
 }
 
-export function GlassDropdown({ value, onChange, options, placeholder, icon, className = "" }: GlassDropdownProps) {
+export function GlassDropdown({ value, onChange, options, placeholder, icon, className = "", disabled = false }: GlassDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -34,8 +35,14 @@ export function GlassDropdown({ value, onChange, options, placeholder, icon, cla
     <div ref={ref} className={`relative ${className}`}>
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center gap-2 px-4 py-2.5 bg-white/80 backdrop-blur-xl border border-gray-200 shadow-sm rounded-xl text-sm font-medium transition-all hover:border-gray-400 hover:shadow-md cursor-pointer focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 outline-none"
+        onClick={() => { if (!disabled) setIsOpen(!isOpen); }}
+        disabled={disabled}
+        title={disabled ? "Pilih Kecamatan terlebih dahulu" : undefined}
+        className={`w-full flex items-center gap-2 px-4 py-2.5 bg-white/80 backdrop-blur-xl border border-gray-200 shadow-sm rounded-xl text-sm font-medium transition-all outline-none ${
+          disabled
+            ? "opacity-40 cursor-not-allowed"
+            : "hover:border-gray-400 hover:shadow-md cursor-pointer focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50"
+        }`}
       >
         {icon}
         <span className={`flex-1 text-left truncate ${selected ? "text-gray-800" : "text-gray-500"}`}>

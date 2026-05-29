@@ -1,18 +1,14 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import {
   User, Phone, CheckCircle2, X, AlertCircle,
   MapPin, BookOpen, Heart, Users, Calendar, Home, Briefcase,
 } from "lucide-react";
 import { SearchableSelect } from "../../../../components/shared/SearchableSelect";
+import { KOTA_KABUPATEN_INDONESIA } from "../../../../data/indonesiaData"; // still used for tempatLahir
 import {
-  KOTA_KABUPATEN_INDONESIA,
-  KECAMATAN_SURABAYA,
-  KELURAHAN_SURABAYA,
-} from "../../../../data/indonesiaData";
-import {
-  AGAMA_OPTIONS, PENDIDIKAN_OPTIONS, SUKU_OPTIONS, PROVINSI_OPTIONS,
+  AGAMA_OPTIONS, PENDIDIKAN_OPTIONS, SUKU_OPTIONS,
   BIDANG_USAHA_OPTIONS, BIDANG_USAHA_DESKRIPSI,
   PENGHASILAN_OPTIONS, LAMA_BERUSAHA_OPTIONS, GANTI_USAHA_OPTIONS,
 } from "../../../../entities/common";
@@ -40,6 +36,7 @@ interface ProfileProps {
 export default function Profile({ isOpen, onClose }: ProfileProps) {
   const navigate   = useNavigate();
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const savedSnapshot = useRef<UserRecord | null>(null);
 
   const [formData, setFormData] = useState<UserRecord>({ nik: "", fullName: "", ...emptyForm() });
   const [isEditing, setIsEditing]             = useState(false);
@@ -47,6 +44,13 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
   const [isExiting, setIsExiting]             = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isAlertExiting, setIsAlertExiting]   = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [exitAction, setExitAction] = useState<'close' | 'cancelEdit' | null>(null);
+
+  const hasChanges = () => {
+    if (!savedSnapshot.current) return false;
+    return JSON.stringify(formData) !== JSON.stringify(savedSnapshot.current);
+  };
 
   // Auto-hide alerts
   useEffect(() => {
@@ -72,19 +76,21 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
     if (!isLoggedIn() || getCurrentRole() !== "user") { navigate("/"); return; }
 
     const nik  = getCurrentUserNIK();
-    const user = findUserByNIK(nik);
-
-    if (user) {
-      setFormData(user);
-    } else {
-      navigate("/");
-    }
+    const loadUser = async () => {
+      const user = await findUserByNIK(nik);
+      if (user) {
+        setFormData(user);
+      } else {
+        navigate("/");
+      }
+    };
+    loadUser();
   }, [navigate]);
 
   const update = (field: string, value: string) =>
     setFormData((prev) => ({ ...prev, [field]: value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const showErr = (msg: string) => setValidationError(msg);
 
@@ -115,32 +121,53 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
       if (!formData.gantiUsaha)                                       return showErr("Harap pilih Berapa Kali Ganti Usaha!");
     }
 
-    updateUser(formData.nik, formData);
+    await updateUser(formData.nik, formData);
     setIsEditing(false);
     setShowSuccess(true);
   };
 
+  const handleCancelEditClick = () => {
+    if (!hasChanges()) {
+      // Tidak ada perubahan, langsung batal tanpa konfirmasi
+      if (savedSnapshot.current) setFormData(savedSnapshot.current);
+      setIsEditing(false);
+      return;
+    }
+    setExitAction('cancelEdit');
+    setShowExitConfirm(true);
+  };
+
   const handleToggleEdit = () => {
-    if (isEditing) {
-      // Reset ke data tersimpan jika batal
-      const user = findUserByNIK(formData.nik);
-      if (user) { setFormData(user); }
+    if (!isEditing) {
+      // Simpan snapshot saat mulai edit
+      savedSnapshot.current = { ...formData };
     }
     setIsEditing(!isEditing);
   };
 
+  const handleClose = () => {
+    if (isEditing && hasChanges()) {
+      setExitAction('close');
+      setShowExitConfirm(true);
+    } else if (isEditing) {
+      // Edit mode tapi tidak ada perubahan, langsung tutup
+      if (savedSnapshot.current) setFormData(savedSnapshot.current);
+      setIsEditing(false);
+      onClose();
+    } else {
+      onClose();
+    }
+  };
+
   // ── Styles ────────────────────────────────────────────────────────────
   const inputClass = isEditing
-    ? "block w-full pl-10 pr-3 py-3 border border-blue-200/50 bg-white/50 backdrop-blur-md rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors text-sm shadow-sm placeholder:text-gray-400"
-    : "block w-full pl-10 pr-3 py-3 border border-transparent bg-white/30 backdrop-blur-sm rounded-lg text-gray-700 font-medium text-sm shadow-sm cursor-default";
-  const inputNoIconClass = isEditing
     ? "block w-full px-3 py-3 border border-blue-200/50 bg-white/50 backdrop-blur-md rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors text-sm shadow-sm placeholder:text-gray-400"
     : "block w-full px-3 py-3 border border-transparent bg-white/30 backdrop-blur-sm rounded-lg text-gray-700 font-medium text-sm shadow-sm cursor-default";
+  const inputNoIconClass = inputClass; // Just alias for ProfileAddress
   const selectClass = isEditing
-    ? "block w-full pl-10 pr-3 py-3 border border-blue-200/50 bg-white/50 backdrop-blur-md rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors text-sm appearance-none shadow-sm"
-    : "block w-full pl-10 pr-3 py-3 border border-transparent bg-white/30 backdrop-blur-sm rounded-lg text-gray-700 font-medium text-sm appearance-none shadow-sm cursor-default";
+    ? "block w-full px-3 py-3 border border-blue-200/50 bg-white/50 backdrop-blur-md rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-colors text-sm appearance-none shadow-sm"
+    : "block w-full px-3 py-3 border border-transparent bg-white/30 backdrop-blur-sm rounded-lg text-gray-700 font-medium text-sm appearance-none shadow-sm cursor-default";
   const labelClass = "block text-sm font-medium text-gray-700 mb-1.5";
-  const iconWrap   = "absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none";
 
 
   // ── Render (Modal) ──────────────────────────────────────────
@@ -154,7 +181,7 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
         >
           {/* Backdrop Blur */}
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-md" onClick={onClose} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-md" onClick={handleClose} />
 
           {/* Modal Container */}
           <motion.div
@@ -177,7 +204,7 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
               </div>
             </div>
             <motion.div layout className="flex items-center gap-3 w-full sm:w-auto">
-              <motion.button layout type="button" onClick={handleToggleEdit}
+              <motion.button layout type="button" onClick={isEditing ? handleCancelEditClick : handleToggleEdit}
                 className={`w-full sm:w-auto px-4 py-2 rounded-xl text-sm font-semibold transition-all shadow-sm border focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 ${isEditing
                   ? 'bg-gray-100/80 text-gray-600 hover:bg-gray-200 border-gray-200/50 backdrop-blur-sm'
                   : 'bg-blue-600/90 text-white hover:bg-blue-700 border-blue-600/50 backdrop-blur-sm shadow-blue-600/20 hover:scale-[1.02]'}`}>
@@ -199,7 +226,7 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                 )}
               </AnimatePresence>
 
-              <motion.button layout onClick={onClose}
+              <motion.button layout onClick={handleClose}
                 className="p-2 text-gray-500 hover:bg-gray-200/50 hover:text-blue-600 rounded-full transition-colors">
                 <X className="w-5 h-5" />
               </motion.button>
@@ -219,19 +246,13 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className={labelClass}>NIK (Tidak dapat diubah)</label>
-                      <div className="relative">
-                        <div className={iconWrap}><User className="h-5 w-5 text-gray-400" /></div>
-                        <input type="text" value={formData.nik}
-                          className={inputClass + (isEditing ? " opacity-50 cursor-not-allowed bg-white/40" : "")} disabled />
-                      </div>
+                      <input type="text" value={formData.nik}
+                        className={inputClass + (isEditing ? " opacity-50 cursor-not-allowed bg-white/40" : "")} disabled />
                     </div>
                     <div>
                       <label className={labelClass}>Nama Lengkap (Tidak dapat diubah)</label>
-                      <div className="relative">
-                        <div className={iconWrap}><User className="h-5 w-5 text-gray-400" /></div>
-                        <input type="text" value={formData.fullName}
-                          className={inputClass + (isEditing ? " opacity-50 cursor-not-allowed bg-white/40" : "")} disabled />
-                      </div>
+                      <input type="text" value={formData.fullName}
+                        className={inputClass + (isEditing ? " opacity-50 cursor-not-allowed bg-white/40" : "")} disabled />
                     </div>
                   </div>
 
@@ -243,16 +264,15 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                       ) : (
                         <SearchableSelect options={KOTA_KABUPATEN_INDONESIA} value={formData.tempatLahir}
                           onChange={(v) => update("tempatLahir", v)} placeholder="Pilih kota/kabupaten"
-                          icon={<MapPin className="h-5 w-5 text-gray-400" />} required />
+                          required />
                       )}
                     </div>
                     <div>
                       <label className={labelClass}>Tanggal Lahir {isEditing && !formData.isSurabaya && <span className="text-blue-600">*</span>}</label>
-                      <div className={`relative ${!isEditing || formData.isSurabaya ? '' : 'cursor-pointer'}`} onClick={() => {
+                      <div className={`${!isEditing || formData.isSurabaya ? '' : 'cursor-pointer'}`} onClick={() => {
                         if (!isEditing || formData.isSurabaya) return;
                         try { dateInputRef.current?.showPicker(); } catch { dateInputRef.current?.focus(); }
                       }}>
-                        <div className={iconWrap}><Calendar className="h-5 w-5 text-gray-400" /></div>
                         <input ref={dateInputRef} type="date" value={formData.tanggalLahir}
                           onChange={(e) => update("tanggalLahir", e.target.value)}
                           className={inputClass + (isEditing && !formData.isSurabaya ? " cursor-pointer" : "") + (isEditing && formData.isSurabaya ? " bg-slate-50/50 text-gray-400 cursor-not-allowed" : "")}
@@ -265,23 +285,17 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className={labelClass}>Nomor Telepon {isEditing && <span className="text-blue-600">*</span>}</label>
-                      <div className="relative">
-                        <div className={iconWrap}><Phone className="h-5 w-5 text-gray-400" /></div>
-                        <input type="tel" value={formData.phone} onChange={(e) => update("phone", e.target.value)}
-                          className={inputClass} placeholder="08xxxxxxxxxx" required={isEditing} disabled={!isEditing} />
-                      </div>
+                      <input type="tel" value={formData.phone} onChange={(e) => update("phone", e.target.value)}
+                        className={inputClass} placeholder="08xxxxxxxxxx" required={isEditing} disabled={!isEditing} />
                     </div>
                     <div>
                       <label className={labelClass}>Jenis Kelamin {isEditing && !formData.isSurabaya && <span className="text-blue-600">*</span>}</label>
-                      <div className="relative">
-                        <div className={iconWrap}><Users className="h-5 w-5 text-gray-400" /></div>
-                        <select value={formData.jenisKelamin} onChange={(e) => update("jenisKelamin", e.target.value)}
-                          className={selectClass + (isEditing && formData.isSurabaya ? " bg-slate-50/50 text-gray-400 cursor-not-allowed" : "")} required={isEditing && !formData.isSurabaya} disabled={!isEditing || formData.isSurabaya}>
-                          <option value="">Pilih</option>
-                          <option value="Laki-laki">Laki-laki</option>
-                          <option value="Perempuan">Perempuan</option>
-                        </select>
-                      </div>
+                      <select value={formData.jenisKelamin} onChange={(e) => update("jenisKelamin", e.target.value)}
+                        className={selectClass + (isEditing && formData.isSurabaya ? " bg-slate-50/50 text-gray-400 cursor-not-allowed" : "")} required={isEditing && !formData.isSurabaya} disabled={!isEditing || formData.isSurabaya}>
+                        <option value="">Pilih</option>
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                      </select>
                     </div>
                   </div>
                 </div>
@@ -314,7 +328,7 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                     ) : (
                       <SearchableSelect options={PENDIDIKAN_OPTIONS} value={formData.pendidikan}
                         onChange={(v) => update("pendidikan", v)} placeholder="Pilih Pendidikan"
-                        icon={<BookOpen className="h-5 w-5 text-gray-400" />} required />
+                        required />
                     )}
                   </div>
                   <div>
@@ -324,7 +338,7 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                     ) : (
                       <SearchableSelect options={AGAMA_OPTIONS} value={formData.agama}
                         onChange={(v) => update("agama", v)} placeholder="Pilih Agama"
-                        icon={<Heart className="h-5 w-5 text-gray-400" />} required />
+                        required />
                     )}
                   </div>
                   <div>
@@ -334,7 +348,7 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
                     ) : (
                       <SearchableSelect options={SUKU_OPTIONS} value={formData.suku}
                         onChange={(v) => update("suku", v)} placeholder="Pilih Suku"
-                        icon={<Users className="h-5 w-5 text-gray-400" />} required />
+                        required />
                     )}
                   </div>
                 </div>
@@ -439,15 +453,15 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
       <AnimatePresence>
         {showSuccess && (
           <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[200] w-[90%] max-w-sm transition-all duration-500 ${isExiting ? 'opacity-0 -translate-y-8 blur-sm scale-95' : 'opacity-100'}`}>
-            <div className="backdrop-blur-xl border border-white/40 shadow-2xl rounded-2xl p-4 flex items-start gap-4 bg-green-500/20">
-              <div className="p-2 rounded-xl bg-green-500/30 border border-white/30 flex-shrink-0">
-                <CheckCircle2 className="w-6 h-6 text-green-100" />
+            <div className="bg-white border border-green-200 shadow-[0_10px_40px_-10px_rgba(34,197,94,0.3)] rounded-2xl p-4 flex items-start gap-4">
+              <div className="p-2 rounded-xl bg-green-100 border border-green-200 flex-shrink-0">
+                <CheckCircle2 className="w-6 h-6 text-green-600" />
               </div>
               <div className="flex-1">
-                <h3 className="text-white font-bold text-sm mb-1">Profil Diperbarui!</h3>
-                <p className="text-white/80 text-xs font-medium">Data diri Anda berhasil disimpan.</p>
+                <h3 className="text-green-900 font-bold text-sm mb-1">Data Tersimpan</h3>
+                <p className="text-gray-600 text-xs font-medium">Data diri Anda berhasil disimpan.</p>
               </div>
-              <button type="button" onClick={() => setIsExiting(true)} className="text-white/50 hover:text-white transition-colors">
+              <button type="button" onClick={() => setIsExiting(true)} className="text-gray-400 hover:text-gray-600 transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -458,20 +472,73 @@ export default function Profile({ isOpen, onClose }: ProfileProps) {
       {/* Error Alert */}
       {validationError && (
         <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[200] w-[90%] max-w-sm transition-all duration-500 ${isAlertExiting ? 'opacity-0 -translate-y-8 blur-sm scale-95' : 'opacity-100'}`}>
-          <div className="backdrop-blur-xl border border-white/40 shadow-2xl rounded-2xl p-4 flex items-start gap-4 bg-blue-600/20">
-            <div className="p-2 rounded-xl bg-blue-600/30 border border-white/30 flex-shrink-0">
-              <AlertCircle className="w-6 h-6 text-blue-100" />
+          <div className="bg-white border border-red-200 shadow-[0_10px_40px_-10px_rgba(239,68,68,0.3)] rounded-2xl p-4 flex items-start gap-4">
+            <div className="p-2 rounded-xl bg-red-100 border border-red-200 flex-shrink-0">
+              <AlertCircle className="w-6 h-6 text-red-600" />
             </div>
             <div className="flex-1">
-              <h3 className="text-white font-bold text-sm mb-1">Validasi Gagal!</h3>
-              <p className="text-white/80 text-xs font-medium">{validationError}</p>
+              <h3 className="text-red-900 font-bold text-sm mb-1">Validasi Gagal!</h3>
+              <p className="text-gray-600 text-xs font-medium">{validationError}</p>
             </div>
-            <button type="button" onClick={() => setIsAlertExiting(true)} className="text-white/50 hover:text-white transition-colors">
+            <button type="button" onClick={() => setIsAlertExiting(true)} className="text-gray-400 hover:text-gray-600 transition-colors">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
       )}
+
+      {/* Exit Confirm Modal */}
+      <AnimatePresence>
+        {showExitConfirm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/20"
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] overflow-hidden relative"
+            >
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-3 bg-blue-100/50 text-blue-600 rounded-2xl border border-blue-200/50">
+                  <AlertCircle className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-bold text-gray-900 leading-tight">Apakah Anda<br/>yakin?</h3>
+              </div>
+              <p className="text-gray-600 mb-6 font-medium text-sm">
+                Terdapat perubahan yang belum disimpan. Apabila Anda {exitAction === 'close' ? 'keluar' : 'membatalkan edit'}, perubahan data tersebut akan diabaikan dan kembali seperti semula.
+              </p>
+              <div className="flex gap-3 justify-end items-center">
+                <button
+                  type="button"
+                  onClick={() => setShowExitConfirm(false)}
+                  className="px-4 py-2.5 text-gray-700 bg-gray-100 hover:bg-gray-200 font-semibold rounded-xl transition-colors text-sm w-full"
+                >
+                  Pikir Kembali
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShowExitConfirm(false);
+                    const user = await findUserByNIK(formData.nik);
+                    if (user) { setFormData(user); }
+                    setIsEditing(false);
+                    if (exitAction === 'close') {
+                      onClose();
+                    }
+                  }}
+                  className="px-4 py-2.5 bg-blue-600/90 text-white hover:bg-blue-700 font-bold rounded-xl shadow-md transition-colors text-sm w-full"
+                >
+                  Ya, {exitAction === 'close' ? 'Keluar' : 'Batalkan'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
           </motion.div>
         </motion.div>
       )}

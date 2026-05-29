@@ -1,5 +1,4 @@
 import { LayoutDashboard } from "lucide-react";
-import { AdminLayout } from "../../components/AdminLayout";
 
 import { DashboardWelcomeBanner } from "./components/DashboardWelcomeBanner";
 import { TotalRespondenCard } from "./components/TotalRespondenCard";
@@ -12,7 +11,7 @@ import { FeatureInfoCards } from "./components/FeatureInfoCards";
 
 export default function AdminLanding() {
   return (
-    <AdminLayout title="Dashboard" headerIcon={<LayoutDashboard className="w-4 h-4" />}>
+    <>
       {/* ── WELCOME BANNER ── */}
       <DashboardWelcomeBanner />
 
@@ -48,6 +47,6 @@ export default function AdminLanding() {
       {/* ── FEATURE INFO CARDS ── */}
       <FeatureInfoCards />
 
-    </AdminLayout>
+    </>
   );
 }

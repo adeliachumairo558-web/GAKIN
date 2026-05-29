@@ -12,15 +12,21 @@ export function KuesionerConsent({ data, onToggleConsent }: KuesionerConsentProp
       <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
         <p className="text-sm text-gray-700 mb-2">Salam Sejahtera,</p>
         <p className="text-sm text-gray-700 leading-relaxed mb-3">
-          Bapak/Ibu/Saudara/i yang kami hormati, Kami mengundang Anda untuk mengisi kuesioner ini
-          guna memperoleh gambaran pengalaman dalam bekerja serta mengembangkan usaha/bisnis selama ini.
-          Tidak ada jawaban yang benar atau salah. Kami berharap Bapak/Ibu/Saudara/i dapat menjawab
-          setiap pertanyaan sesuai dengan kondisi yang sebenarnya/dirasakan. Seluruh data dan informasi
-          yang diberikan akan dijaga kerahasiaannya dan hanya digunakan untuk kepentingan pengembangan
-          dan evaluasi program Pemerintah Kota Surabaya.
+          Bapak/Ibu/Saudara/i yang kami hormati, kami mengundang Anda untuk mengisi tiga kuesioner ini 
+          guna memperoleh gambaran mengenai pengalaman Anda dalam bekerja maupun mengembangkan 
+          usaha/bisnis selama ini.
+        </p>
+        <p className="text-sm text-gray-700 leading-relaxed mb-3">
+          Perlu kami sampaikan bahwa tidak ada jawaban yang benar atau salah. Kami sangat berharap 
+          Bapak/Ibu/Saudara/i dapat menjawab setiap pertanyaan sesuai dengan kondisi sebenarnya yang 
+          dialami atau dirasakan.
+        </p>
+        <p className="text-sm text-gray-700 leading-relaxed mb-3">
+          Seluruh data dan informasi yang diberikan akan dijaga kerahasiaannya dan hanya digunakan 
+          untuk kepentingan pengembangan serta evaluasi program <strong>Pemerintah Kota Surabaya</strong>.
         </p>
         <p className="text-sm text-gray-700">
-          Kami sampaikan terima kasih atas kesediaan dan bantuan Bapak/Ibu/Saudara/i
+          Kami sampaikan terima kasih atas kesediaan dan bantuan Bapak/Ibu/Saudara/i.
         </p>
       </div>
 
@@ -31,7 +37,7 @@ export function KuesionerConsent({ data, onToggleConsent }: KuesionerConsentProp
         <ol className="space-y-1.5 sm:space-y-2 mb-4 sm:mb-5">
           {[
             "Saya mengisi secara sukarela dan tanpa paksaan.",
-            "Kerahasiaan data yang saya berikan terjamin.",
+            "Saya memahami bahwa kerahasiaan data yang saya berikan akan terjamin.",
             "Saya mengisi dengan benar dan sesuai dengan kondisi yang saya alami.",
           ].map((item, i) => (
             <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-gray-700">

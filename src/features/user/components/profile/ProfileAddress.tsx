@@ -1,7 +1,11 @@
 import { MapPin, Home } from "lucide-react";
 import { SearchableSelect } from "../../../../components/shared/SearchableSelect";
-import { KOTA_KABUPATEN_INDONESIA, KECAMATAN_SURABAYA, KELURAHAN_SURABAYA } from "../../../../data/indonesiaData";
-import { PROVINSI_OPTIONS } from "../../../../entities/common";
+import {
+  getProvinsiList,
+  getKotaByProvinsi,
+  getKecamatanByKota,
+  getKelurahanByKecamatan,
+} from "../../../../data/wilayahData";
 import type { UserRecord } from "../../../../services/StorageService";
 
 interface ProfileAddressProps {
@@ -30,20 +34,49 @@ export function ProfileAddress({
   const isDisabled = disabledSection || !isEditing || formData.isSurabaya;
   const disabledStyle = (disabledSection && isEditing) || (isEditing && formData.isSurabaya)
     ? " bg-slate-50/50 text-gray-400 cursor-not-allowed border-blue-100" : "";
-  const iconWrap = "absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none";
   const upd = (key: keyof UserRecord, val: string) => update(String(key), val);
+
+  // ── Cascading options ─────────────────────────────────────────
+  const selectedProv = (formData[provKey] as string) || "";
+  const selectedKota = (formData[kotaKey] as string) || "";
+  const selectedKec  = (formData[kecKey] as string)  || "";
+
+  const provinsiOptions  = getProvinsiList();
+  const kotaOptions      = selectedProv ? getKotaByProvinsi(selectedProv) : [];
+  const kecamatanOptions = (selectedKota && selectedProv) ? getKecamatanByKota(selectedKota, selectedProv) : [];
+  const kelurahanOptions = (selectedKec && selectedKota && selectedProv) ? getKelurahanByKecamatan(selectedKec, selectedKota, selectedProv) : [];
+
+  // ── Cascading reset handlers ──────────────────────────────────
+  const handleProvChange = (v: string) => {
+    upd(provKey, v);
+    upd(kotaKey, "");
+    upd(kecKey, "");
+    upd(kelKey, "");
+  };
+
+  const handleKotaChange = (v: string) => {
+    upd(kotaKey, v);
+    upd(kecKey, "");
+    upd(kelKey, "");
+  };
+
+  const handleKecChange = (v: string) => {
+    upd(kecKey, v);
+    upd(kelKey, "");
+  };
+
+  const handleKelChange = (v: string) => {
+    upd(kelKey, v);
+  };
 
   return (
     <div className="space-y-4">
       <div>
         <label className={labelClass}>Alamat Lengkap {isEditing && <span className="text-blue-600">*</span>}</label>
-        <div className="relative">
-          <div className={iconWrap}><Home className="h-5 w-5 text-gray-400" /></div>
-          <input type="text" value={(formData[alamatKey] as string) || ""}
-            onChange={(e) => update(String(alamatKey), e.target.value)}
-            className={inputClass + disabledStyle} placeholder="Jl. Jimerto No.28"
-            required={isEditing} disabled={isDisabled} />
-        </div>
+        <input type="text" value={(formData[alamatKey] as string) || ""}
+          onChange={(e) => update(String(alamatKey), e.target.value)}
+          className={inputClass + disabledStyle} placeholder="Jl. Jimerto No.28"
+          required={isEditing} disabled={isDisabled} />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -63,48 +96,65 @@ export function ProfileAddress({
         </div>
       </div>
 
+      {/* ── Provinsi & Kota ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Kelurahan / Desa {isEditing && <span className="text-blue-600">*</span>}</label>
-          {isDisabled ? (
-            <input type="text" value={(formData[kelKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
-          ) : (
-            <SearchableSelect options={KELURAHAN_SURABAYA} value={(formData[kelKey] as string) || ""}
-              onChange={(v) => update(String(kelKey), v)} placeholder="Pilih Kelurahan"
-              icon={<MapPin className="h-5 w-5 text-gray-400" />} required />
-          )}
-        </div>
-        <div>
-          <label className={labelClass}>Kecamatan {isEditing && <span className="text-blue-600">*</span>}</label>
-          {isDisabled ? (
-            <input type="text" value={(formData[kecKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
-          ) : (
-            <SearchableSelect options={KECAMATAN_SURABAYA} value={(formData[kecKey] as string) || ""}
-              onChange={(v) => update(String(kecKey), v)} placeholder="Pilih Kecamatan"
-              icon={<MapPin className="h-5 w-5 text-gray-400" />} required />
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Kota / Kabupaten {isEditing && <span className="text-blue-600">*</span>}</label>
-          {isDisabled ? (
-            <input type="text" value={(formData[kotaKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
-          ) : (
-            <SearchableSelect options={KOTA_KABUPATEN_INDONESIA} value={(formData[kotaKey] as string) || ""}
-              onChange={(v) => update(String(kotaKey), v)} placeholder="Pilih Kota/Kabupaten"
-              icon={<MapPin className="h-5 w-5 text-gray-400" />} required />
-          )}
-        </div>
         <div>
           <label className={labelClass}>Provinsi {isEditing && <span className="text-blue-600">*</span>}</label>
           {isDisabled ? (
             <input type="text" value={(formData[provKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
           ) : (
-            <SearchableSelect options={PROVINSI_OPTIONS} value={(formData[provKey] as string) || ""}
-              onChange={(v) => update(String(provKey), v)} placeholder="Pilih Provinsi"
-              icon={<MapPin className="h-5 w-5 text-gray-400" />} required />
+            <SearchableSelect options={provinsiOptions} value={(formData[provKey] as string) || ""}
+              onChange={handleProvChange} placeholder="Pilih Provinsi"
+              required />
+          )}
+        </div>
+        <div>
+          <label className={labelClass}>Kota / Kabupaten {isEditing && <span className="text-blue-600">*</span>}</label>
+          {isDisabled ? (
+            <input type="text" value={(formData[kotaKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
+          ) : (
+            <SearchableSelect
+              options={kotaOptions}
+              value={(formData[kotaKey] as string) || ""}
+              onChange={handleKotaChange}
+              placeholder={selectedProv ? "Pilih Kota/Kabupaten" : "Pilih Provinsi dulu"}
+              required
+              disabled={!selectedProv}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* ── Kecamatan & Kelurahan ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className={labelClass}>Kecamatan {isEditing && <span className="text-blue-600">*</span>}</label>
+          {isDisabled ? (
+            <input type="text" value={(formData[kecKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
+          ) : (
+            <SearchableSelect
+              options={kecamatanOptions}
+              value={(formData[kecKey] as string) || ""}
+              onChange={handleKecChange}
+              placeholder={selectedKota ? "Pilih Kecamatan" : "Pilih Kota dulu"}
+              required
+              disabled={!selectedKota}
+            />
+          )}
+        </div>
+        <div>
+          <label className={labelClass}>Kelurahan / Desa {isEditing && <span className="text-blue-600">*</span>}</label>
+          {isDisabled ? (
+            <input type="text" value={(formData[kelKey] as string) || ""} className={inputNoIconClass + disabledStyle} disabled />
+          ) : (
+            <SearchableSelect
+              options={kelurahanOptions}
+              value={(formData[kelKey] as string) || ""}
+              onChange={handleKelChange}
+              placeholder={selectedKec ? "Pilih Kelurahan" : "Pilih Kecamatan dulu"}
+              required
+              disabled={!selectedKec}
+            />
           )}
         </div>
       </div>

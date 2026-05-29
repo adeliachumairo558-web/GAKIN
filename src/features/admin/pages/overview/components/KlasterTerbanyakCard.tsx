@@ -6,23 +6,23 @@ import { useDashboardStats } from "../../../hooks/useDashboardStats";
 const CLUSTER_DESCRIPTIONS = [
   {
     name: "Klaster 1",
-    color: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-    desc: "Kapasitas rendah. Responden pada klaster ini memiliki skor GRIT, TIPI, dan KWU yang rendah. Memerlukan intervensi menyeluruh untuk pengembangan potensi wirausaha.",
+    color: "bg-blue-500/20 text-blue-600 border-blue-500/30",
+    desc: "Memerlukan intervensi menyeluruh untuk pengembangan potensi wirausaha.",
   },
   {
     name: "Klaster 2",
-    color: "bg-orange-500/20 text-orange-400 border-orange-500/30",
-    desc: "Kapasitas sedang-aktif. Responden memiliki semangat dan niat usaha yang cukup baik, namun ketekunan dan kepribadian berwirausaha masih perlu dikembangkan.",
+    color: "bg-violet-500/20 text-violet-600 border-violet-500/30",
+    desc: "Memiliki niat usaha, namun ketekunan dan kepribadian berwirausaha masih perlu dikembangkan.",
   },
   {
     name: "Klaster 3",
-    color: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-    desc: "Kapasitas berkembang. Responden memiliki potensi kepribadian dan kewirausahaan yang mulai menonjol, hanya perlu penguatan ketekunan jangka panjang.",
+    color: "bg-fuchsia-500/20 text-fuchsia-600 border-fuchsia-500/30",
+    desc: "Telah memiliki potensi, hanya perlu penguatan ketekunan jangka panjang.",
   },
   {
     name: "Klaster 4",
-    color: "bg-green-500/20 text-green-400 border-green-500/30",
-    desc: "Kapasitas tinggi. Responden memiliki skor tertinggi pada semua dimensi. Siap mandiri dan dapat dijadikan model untuk intervensi wirausaha lanjutan.",
+    color: "bg-pink-500/20 text-pink-600 border-pink-500/30",
+    desc: "Siap wirausaha mandiri dan dapat dijadikan model untuk intervensi lanjutan.",
   },
 ];
 
@@ -106,7 +106,6 @@ export function KlasterTerbanyakCard() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-lg font-black ${style.pctColor}`}>{r.pct}%</span>
-                      <span className={`text-[10px] ${isTop ? "text-white/60" : "text-gray-400"}`}>({r.count})</span>
                     </div>
                   </div>
                 );

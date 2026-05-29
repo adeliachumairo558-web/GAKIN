@@ -1,11 +1,12 @@
 import { useParams, useNavigate } from "react-router";
-import { useState } from "react";
-import { AdminLayout } from "../../components/AdminLayout";
+import { useState, useEffect } from "react";
+
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft, User, Target, Zap, Brain, Award, ClipboardX, MapPin, Home, BookOpen, Briefcase, Trash2, RotateCcw, X, CheckCircle, AlertTriangle } from "lucide-react";
 import {
   findUserByNIK, getKuesionerResult,
   getAllKuesionerResults, saveUser, getUsers,
+  deleteUser, deleteKuesionerResult,
 } from "../../../../services/StorageService";
 import {
   calcGritScore, getGritCategory, calcKwuScore, getKwuCategory,
@@ -30,24 +31,15 @@ const TIPI_ASPECT_INDO: Record<TIPIAspect, string> = {
   conscientiousness: "Kehati-hatian", neuroticism: "Neurotisisme", openness: "Keterbukaan",
 };
 
-// Helper untuk hapus respondent
-function deleteRespondentFromStorage(nik: string) {
-  const users = getUsers().filter(u => u.nik !== nik);
-  localStorage.setItem("users", JSON.stringify(users));
-  localStorage.removeItem(`kuesioner_done_${nik}`);
-  try {
-    const all = JSON.parse(localStorage.getItem("kuesioner_results") || "[]");
-    localStorage.setItem("kuesioner_results", JSON.stringify(all.filter((s: { nik: string }) => s.nik !== nik)));
-  } catch { /* ignore */ }
+// Helper untuk hapus respondent — 100% via API (database)
+async function deleteRespondentFromStorage(nik: string) {
+  await deleteUser(nik);
+  await deleteKuesionerResult(nik);
 }
 
-// Helper untuk reset kuesioner saja
-function resetRespondentKuesioner(nik: string) {
-  localStorage.removeItem(`kuesioner_done_${nik}`);
-  try {
-    const all = JSON.parse(localStorage.getItem("kuesioner_results") || "[]");
-    localStorage.setItem("kuesioner_results", JSON.stringify(all.filter((s: { nik: string }) => s.nik !== nik)));
-  } catch { /* ignore */ }
+// Helper untuk reset kuesioner saja — 100% via API (database)
+async function resetRespondentKuesioner(nik: string) {
+  await deleteKuesionerResult(nik);
 }
 
 
@@ -68,15 +60,31 @@ export default function RespondentScoreDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const nik = id || "";
-  const [refreshKey, setRefreshKey] = useState(0); // Used to force re-render on data mutation
+  const [refreshKey, setRefreshKey] = useState(0);
   
-  const userRecord = findUserByNIK(nik);
-  const kuesionerResult = getKuesionerResult(nik);
+  const [userRecord, setUserRecord] = useState<any>(null);
+  const [kuesionerResult, setKuesionerResult] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      setIsLoading(true);
+      const [user, result] = await Promise.all([
+        findUserByNIK(nik),
+        getKuesionerResult(nik),
+      ]);
+      setUserRecord(user);
+      setKuesionerResult(result);
+      setIsLoading(false);
+    };
+    load();
+  }, [nik, refreshKey]);
+
   const isUnfilled = !kuesionerResult;
   const nama = userRecord?.fullName || `Responden ${nik.slice(-4)}`;
   const type = (userRecord?.gakinStatus as "GAKIN" | "Non-GAKIN") || "Non-GAKIN";
   const initials = nama.split(" ").slice(0, 2).map((w: string) => w.charAt(0).toUpperCase()).join("");
-  const r = userRecord as any; // shorthand
+  const r = userRecord as any;
 
   // Modal states
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -111,8 +119,8 @@ export default function RespondentScoreDetail() {
     setTimeout(() => { setShowSuccessAlert(false); setIsAlertExiting(false); }, 4000);
   };
 
-  const handleDelete = () => { deleteRespondentFromStorage(nik); setShowDeleteModal(false); triggerAlert("Responden berhasil dihapus."); setTimeout(() => navigate("/admin/respondent-management"), 1500); };
-  const handleReset = () => { resetRespondentKuesioner(nik); setRefreshKey(prev => prev + 1); setShowResetModal(false); triggerAlert("Kuesioner responden berhasil direset. Responden dapat mengisi ulang."); };
+  const handleDelete = async () => { await deleteRespondentFromStorage(nik); setShowDeleteModal(false); triggerAlert("Responden berhasil dihapus."); setTimeout(() => navigate("/admin/respondent-management"), 1500); };
+  const handleReset = async () => { await resetRespondentKuesioner(nik); setRefreshKey(prev => prev + 1); setShowResetModal(false); triggerAlert("Kuesioner responden berhasil direset. Responden dapat mengisi ulang."); };
 
   // ── THEME CLASSES ──
   const textPrimary   = "text-gray-900";
@@ -132,7 +140,7 @@ export default function RespondentScoreDetail() {
   const klusterGrad = klusterGradient[kluster] || "from-gray-500 to-gray-400";
 
   return (
-    <AdminLayout title="Detail Skor Responden" headerIcon={<User className="w-4 h-4" />}>
+    <>
 
       {/* SUCCESS ALERT */}
       {showSuccessAlert && (
@@ -338,6 +346,6 @@ export default function RespondentScoreDetail() {
         )}
       </AnimatePresence>
 
-    </AdminLayout>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { BarChart3 } from "lucide-react";
 import { ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, Cell } from "recharts";
 import { motion } from "motion/react";
@@ -7,12 +7,26 @@ import { useDashboardStats } from "../../../hooks/useDashboardStats";
 export function ClusterDistributionChart() {
   const stats = useDashboardStats();
 
-  const BAR_DATA = [
-    { name: "K 1", jumlah: stats.clusterCounts[0], fill: "#3b82f6" }, // blue-500
-    { name: "K 2", jumlah: stats.clusterCounts[1], fill: "#8b5cf6" }, // violet-500
-    { name: "K 3", jumlah: stats.clusterCounts[2], fill: "#d946ef" }, // fuchsia-500
-    { name: "K 4", jumlah: stats.clusterCounts[3], fill: "#ec4899" }, // pink-500
-  ];
+  const [chartData, setChartData] = useState([
+    { name: "K 1", jumlah: 0, fill: "#3b82f6" }, // blue-500
+    { name: "K 2", jumlah: 0, fill: "#8b5cf6" }, // violet-500
+    { name: "K 3", jumlah: 0, fill: "#d946ef" }, // fuchsia-500
+    { name: "K 4", jumlah: 0, fill: "#ec4899" }, // pink-500
+  ]);
+
+// Removed invalid import
+  
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setChartData([
+        { name: "K 1", jumlah: stats.clusterCounts[0], fill: "#3b82f6" },
+        { name: "K 2", jumlah: stats.clusterCounts[1], fill: "#8b5cf6" },
+        { name: "K 3", jumlah: stats.clusterCounts[2], fill: "#d946ef" },
+        { name: "K 4", jumlah: stats.clusterCounts[3], fill: "#ec4899" },
+      ]);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [stats.clusterCounts]);
 
   const cardBg = "bg-white/95 border-gray-300 shadow-md shadow-gray-200/50";
   const textPrimary = "text-gray-900";
@@ -31,7 +45,7 @@ export function ClusterDistributionChart() {
         <p className={`text-sm mb-6 ${textSecondary}`}>Jumlah responden berdasarkan pembagian klaster</p>
         <div className="flex-1 min-h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={BAR_DATA} margin={{ top: 20, right: 10, left: -20, bottom: 0 }}>
+            <BarChart data={chartData} margin={{ top: 20, right: 10, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={"#00000015"} vertical={false} />
               <XAxis dataKey="name" stroke={"#6b7280"} fontSize={12} tickLine={false} axisLine={false} />
               <YAxis stroke={"#6b7280"} fontSize={12} tickLine={false} axisLine={false} />
@@ -48,13 +62,13 @@ export function ClusterDistributionChart() {
                     if (value === 0) return null;
                     return (
                       <text x={x + width / 2} y={y - 6} textAnchor="middle" fill={"#111"} fontSize={14} fontWeight="bold"
-                        style={{ filter: `drop-shadow(0 0 4px ${BAR_DATA[index]?.fill || '#fff'})` }}>
+                        style={{ filter: `drop-shadow(0 0 4px ${chartData[index]?.fill || '#fff'})` }}>
                         {value}
                       </text>
                     );
                   }}
                 />
-                {BAR_DATA.map((entry, index) => (
+                {chartData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.fill}
                     style={{ 
                       transition: 'all 0.6s cubic-bezier(0.68, -0.6, 0.32, 1.6)',

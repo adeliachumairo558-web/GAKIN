@@ -1,18 +1,15 @@
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, Outlet } from "react-router";
 import {
   Menu, X, LayoutDashboard, FileText, User, LogOut,
-  Users, BarChart3, Database, Shield, Layers, AlertCircle, ChevronRight, Lock, Key, Check, ClipboardCheck, TestTube2
+  Users, BarChart3, Database, Shield, Layers, AlertCircle, ChevronRight, Lock, Key, Check, ClipboardCheck
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { getCurrentUserName, getCurrentRole, isLoggedIn, logout, isOPDRole, getCurrentOPDName } from "../../../services/StorageService";
+import { getCurrentUserName, getCurrentRole, isLoggedIn, logout, isOPDRole, getCurrentOPDName, isCamatRole, getCurrentKecamatan } from "../../../services/StorageService";
 import { changeAdminPassword, getCurrentAdminUsername, loginAdmin } from "../../../services/AuthService";
 
 interface AdminLayoutProps {
-  children: React.ReactNode;
-  title: string;
-  subtitle?: string;
-  headerIcon?: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 /* ── Sidebar Menu Config ── */
@@ -36,16 +33,32 @@ const MENU_SECTIONS: MenuSection[] = [
       { label: "Status Kuesioner", icon: FileText, path: "/admin/status-kuesioner" },
       { label: "Data Responden", icon: Users, path: "/admin/respondent-management" },
       { label: "Tindak Lanjut", icon: ClipboardCheck, path: "/admin/tindak-lanjut" },
-      { label: "Kelola Dummy", icon: TestTube2, path: "/admin/dummy-manager" },
     ],
   },
 ];
 
 // ─── Inner Layout (consumes theme context) ─────────────────────────────────
-function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
+function AdminLayoutInner({ children }: AdminLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const sidebarScrollRef = useRef<HTMLDivElement>(null);
+
+  // Dynamically determine title based on path
+  let title = "Panel Administrator";
+  let headerIcon = <LayoutDashboard className="w-4 h-4" />;
+  const path = location.pathname;
+  
+  if (path === "/admin") { title = "Dashboard"; headerIcon = <LayoutDashboard className="w-4 h-4" />; }
+  else if (path.includes("/analytics/cluster")) { title = "Detail Klaster"; headerIcon = <BarChart3 className="w-4 h-4" />; }
+  else if (path.includes("/analytics/demografi")) { title = "Detail Demografi"; headerIcon = <BarChart3 className="w-4 h-4" />; }
+  else if (path.includes("/analytics/trend")) { title = "Trend Analytics"; headerIcon = <BarChart3 className="w-4 h-4" />; }
+  else if (path.startsWith("/admin/analytics")) { title = "Analytics & Statistik"; headerIcon = <BarChart3 className="w-4 h-4" />; }
+  else if (path.startsWith("/admin/data")) { title = "Manajemen Data"; headerIcon = <Database className="w-4 h-4" />; }
+  else if (path.startsWith("/admin/status-kuesioner")) { title = "Status Kuesioner"; headerIcon = <FileText className="w-4 h-4" />; }
+  else if (path.startsWith("/admin/respondent-score")) { title = "Detail Skor Responden"; headerIcon = <Users className="w-4 h-4" />; }
+  else if (path.startsWith("/admin/respondent-management") || path.startsWith("/admin/respondent")) { title = "Data Responden"; headerIcon = <Users className="w-4 h-4" />; }
+  else if (path.startsWith("/admin/tindak-lanjut")) { title = "Tindak Lanjut"; headerIcon = <ClipboardCheck className="w-4 h-4" />; }
+
 
   const [adminName, setAdminName] = useState(() => getCurrentUserName() || "Administrator");
   const [adminRole, setAdminRole] = useState(() => getCurrentRole() || "admin");
@@ -167,7 +180,7 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
   const toggleSidebar = () => {
     setIsSidebarOpen(prev => { const next = !prev; localStorage.setItem("sidebarOpen", String(next)); return next; });
   };
-  const handlePasswordChange = (e: React.FormEvent) => {
+  const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordError("");
     setPasswordSuccess("");
@@ -178,7 +191,7 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
     }
 
     const username = getCurrentAdminUsername();
-    const res = loginAdmin(username, oldPassword);
+    const res = await loginAdmin(username, oldPassword);
     if (!res.success) {
       setPasswordError("Password lama yang Anda masukkan salah!");
       return;
@@ -199,7 +212,7 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
       return;
     }
 
-    changeAdminPassword(username, newPassword);
+    await changeAdminPassword(username, newPassword);
     setPasswordSuccess("Password berhasil diubah!");
     
     setTimeout(() => {
@@ -239,7 +252,8 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
     setTimeout(() => setIsRestrictedExiting(true), 3000);
     setTimeout(() => { setShowRestrictedAlert(false); setIsRestrictedExiting(false); }, 3500);
   };
-  const isCamatRestricted = (path: string) => adminRole === "camat" && !new Set(["/admin", "/admin/status-kuesioner"]).has(path);
+  // Camat can access all pages in view-only mode — no restrictions
+  const isCamatRestricted = (_path: string) => false;
   const isActive = (path: string) => {
     if (path === "/admin") return location.pathname === "/admin";
     return location.pathname.startsWith(path);
@@ -391,6 +405,7 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
         >
           {MENU_SECTIONS.map((section) => {
             // OPD role: filter sidebar. Dinsos gets full access like admin.
+            // Camat: all menu items accessible (view-only mode applied per-page)
             const isOPD = isOPDRole();
             const isDinsos = getCurrentOPDName() === "Dinas Sosial";
             const filteredItems = (isOPD && !isDinsos && section.title === "Data Management")
@@ -411,7 +426,7 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
                     const restricted = isCamatRestricted(item.path);
                     return (
                       <button key={item.path}
-                        onClick={() => restricted ? handleRestrictedClick() : navigate(item.path)}
+                        onClick={() => restricted ? handleRestrictedClick() : isActive(item.path) ? undefined : navigate(item.path)}
                         className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 border ${
                           restricted ? "text-gray-600 border-transparent cursor-not-allowed opacity-50"
                           : isActive(item.path) ? activeItem
@@ -461,8 +476,16 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
                 <Shield className="w-5 h-5 text-blue-600" />
               </div>
               <div className="overflow-hidden">
-                <p className="text-sm font-bold text-white truncate">{isOPDRole() ? getCurrentOPDName()?.split(',')[0] || adminName : adminName}</p>
-                <p className="text-xs text-slate-400 truncate capitalize">{isOPDRole() ? 'OPD' : adminRole.replace("_", " ")}</p>
+                <p className="text-sm font-bold text-white truncate">
+                  {isOPDRole() ? getCurrentOPDName()?.split(',')[0] || adminName
+                  : isCamatRole() ? adminName
+                  : adminName}
+                </p>
+                <p className="text-xs text-slate-400 truncate">
+                  {isOPDRole() ? 'OPD'
+                  : isCamatRole() ? `Camat · ${getCurrentKecamatan().split(' ').map((w:string) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')}`
+                  : adminRole.replace("_", " ")}
+                </p>
               </div>
             </div>
             
@@ -514,8 +537,8 @@ function AdminLayoutInner({ children, title, headerIcon }: AdminLayoutProps) {
         </header>
 
         {/* PAGE CONTENT */}
-        <main className={`flex-1 overflow-y-auto p-4 sm:p-8 space-y-8 w-full`}>
-          {children}
+        <main className={`admin-page flex-1 overflow-y-auto p-4 sm:p-8 space-y-8 w-full`}>
+          {children || <Outlet />}
         </main>
       </div>
 

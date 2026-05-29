@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, ArrowRight, Check, Home, Send, FileText, Flame, Briefcase, Star, LogOut } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { ArrowLeft, ArrowRight, Check, Home, Send, FileText, LogOut } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
 import { KUESIONER_INITIAL, type KuesionerData, GRIT_QUESTIONS, KWU_ITEMS, TIPI_QUESTIONS } from "../../../entities/respondent";
-import { isLoggedIn, getCurrentRole, getCurrentUserNIK, getCurrentUserName, getKuesionerResult, saveKuesionerResult } from "../../../services/StorageService";
+import { isLoggedIn, getCurrentRole, getCurrentUserNIK, getCurrentUserName, getKuesionerResult, saveKuesionerResult, saveKuesionerDraft, getKuesionerDraft, clearKuesionerDraft, canFillKuesioner } from "../../../services/StorageService";
 import { ResultScreen } from "../components/kuesioner/ResultScreen";
 import UserHeader from "../components/UserHeader";
 import { ConfirmModal } from "../../../components/shared/ConfirmModal";
@@ -15,11 +15,15 @@ import { KuesionerTIPI } from "../components/kuesioner/KuesionerTIPI";
 // ═══════════════════════════════════════════════════════════════
 //  STEPS & INITIAL DATA (using shared entities)
 // ═══════════════════════════════════════════════════════════════
+const NumberIcon = (num: string) => ({ className }: { className?: string }) => (
+  <span className={`${className} flex items-center justify-center font-bold text-[14px] sm:text-[15px]`}>{num}</span>
+);
+
 const STEPS = [
   { label: "Persetujuan", icon: FileText },
-  { label: "Bagian I", icon: Flame },
-  { label: "Bagian II", icon: Briefcase },
-  { label: "Bagian III", icon: Star },
+  { label: "Bagian I", icon: NumberIcon("I") },
+  { label: "Bagian II", icon: NumberIcon("II") },
+  { label: "Bagian III", icon: NumberIcon("III") },
 ];
 
 const INITIAL = KUESIONER_INITIAL;
@@ -30,6 +34,8 @@ const INITIAL = KUESIONER_INITIAL;
 
 export default function Kuesioner() {
   const navigate = useNavigate();
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const scrollToTop = () => scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   const [step, setStep] = useState(0);
   const [data, setData] = useState<KuesionerData>(INITIAL);
   const [submitted, setSubmitted] = useState(false);
@@ -37,6 +43,10 @@ export default function Kuesioner() {
   const [userName, setUserName] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [showValidation, setShowValidation] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState<Date | null>(null); // null = no cooldown
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -60,13 +70,45 @@ export default function Kuesioner() {
     setUserNIK(nik);
     setUserName(name);
 
-    // Block retries: Redirect immediately to Result Screen if already completed
-    const kuesResult = getKuesionerResult(nik);
-    if (kuesResult?.data) {
-      setData(kuesResult.data);
-      setSubmitted(true);
-    }
+    const loadData = async () => {
+      const kuesResult = await getKuesionerResult(nik);
+      if (kuesResult?.data) {
+        const { canFill, nextAllowedDate } = await canFillKuesioner(nik);
+        if (canFill) {
+          // Cooldown expired — allow re-fill with a fresh form
+          setData(INITIAL);
+          setStep(0);
+          setSubmitted(false);
+        } else {
+          // Still in cooldown — show result screen + notice
+          setData(kuesResult.data);
+          setSubmitted(true);
+          setCooldownUntil(nextAllowedDate);
+        }
+        return;
+      }
+
+      // ── Restore autosave draft ──────────────────────────────────────
+      const draft = getKuesionerDraft(nik);
+      if (draft) {
+        setData(draft.data);
+        setStep(draft.step);
+        setDraftRestored(true);
+        setLastSaved(new Date(draft.savedAt));
+      }
+    };
+    loadData();
   }, [navigate]);
+
+  // ── Autosave: setiap kali data/step berubah, simpan draft (debounce 800ms) ──
+  useEffect(() => {
+    if (submitted || !userNIK) return;
+    const timer = setTimeout(() => {
+      saveKuesionerDraft(userNIK, data, step);
+      setLastSaved(new Date());
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [data, step, submitted, userNIK]);
 
   // ── Validation ──────────────────────────────────────────────
   const validateStep = (): boolean => {
@@ -80,56 +122,56 @@ export default function Kuesioner() {
     if (step === 1) {
       const miss = GRIT_QUESTIONS.filter((q) => !data.grit[q.id]);
       if (miss.length) {
-        errs.push(`${miss.length} pernyataan GRIT belum dijawab (No. ${miss.map((q) => q.id).join(", ")}).`);
+        errs.push(`${miss.length} pernyataan Bagian I belum dijawab (No. ${miss.map((q) => q.id).join(", ")}).`);
         firstMissedId = `grit-q-${miss[0].id}`;
       }
     }
     if (step === 2) {
       const miss = KWU_ITEMS.filter((q) => !data.kwu[q.id]);
       if (miss.length) {
-        errs.push(`${miss.length} pernyataan Kewirausahaan belum dijawab (No. ${miss.map((q) => q.id).join(", ")}).`);
+        errs.push(`${miss.length} pernyataan Bagian II belum dijawab Pada No. ${miss.map((q) => q.id).join(", ")}.`);
         firstMissedId = `kwu-q-${miss[0].id}`;
       }
     }
     if (step === 3) {
       const miss = TIPI_QUESTIONS.filter((q) => !data.tipi[q.id]);
       if (miss.length) {
-        errs.push(`${miss.length} pernyataan TIPI belum dijawab (No. ${miss.map((q) => q.id).join(", ")}).`);
+        errs.push(`${miss.length} pernyataan Bagian III belum dijawab Pada No. ${miss.map((q) => q.id).join(", ")}.`);
         firstMissedId = `tipi-q-${miss[0].id}`;
       }
     }
 
     setErrors(errs);
+    if (errs.length > 0) setShowValidation(true);
 
     if (firstMissedId) {
       setTimeout(() => {
         const el = document.getElementById(firstMissedId);
-        if (el) {
-          const y = el.getBoundingClientRect().top + window.scrollY - 100;
-          window.scrollTo({ top: y, behavior: 'smooth' });
-        }
-      }, 50);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 80);
     }
 
     return errs.length === 0;
   };
 
   const handleNext = () => {
-    if (validateStep()) { setErrors([]); setStep((s) => s + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (validateStep()) { setErrors([]); setShowValidation(false); setStep((s) => s + 1); scrollToTop(); }
   };
   const handleBack = () => {
-    setErrors([]); setStep((s) => s - 1); window.scrollTo({ top: 0, behavior: "smooth" });
+    setErrors([]); setShowValidation(false); setStep((s) => s - 1); scrollToTop();
   };
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateStep()) return;
-    saveKuesionerResult(userNIK, data);
+    await saveKuesionerResult(userNIK, data);
+    clearKuesionerDraft(userNIK);
     setSubmitted(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTop();
   };
 
-  const setGrit = (id: number, v: number) => setData((p) => ({ ...p, grit: { ...p.grit, [id]: v } }));
-  const setKwu = (id: number, v: number) => setData((p) => ({ ...p, kwu: { ...p.kwu, [id]: v } }));
-  const setTipi = (id: number, v: number) => setData((p) => ({ ...p, tipi: { ...p.tipi, [id]: v } }));
+  // Toggle: klik jawaban yang sama = deselect; klik berbeda = pilih
+  const setGrit  = (id: number, v: number) => setData((p) => { const g = { ...p.grit };  if (g[id] === v) delete g[id];  else g[id] = v; return { ...p, grit: g }; });
+  const setKwu   = (id: number, v: number) => setData((p) => { const k = { ...p.kwu };   if (k[id] === v) delete k[id];  else k[id] = v; return { ...p, kwu: k }; });
+  const setTipi  = (id: number, v: number) => setData((p) => { const t = { ...p.tipi };  if (t[id] === v) delete t[id];  else t[id] = v; return { ...p, tipi: t }; });
 
   const answeredGrit = Object.keys(data.grit).length;
   const answeredKwu = Object.keys(data.kwu).length;
@@ -168,7 +210,7 @@ export default function Kuesioner() {
       />
 
       {/* Scrollable Main Content */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden w-full relative z-10">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto overflow-x-hidden w-full relative z-10">
         <motion.main
           variants={containerVariants}
           initial="hidden"
@@ -177,15 +219,44 @@ export default function Kuesioner() {
         >
 
         {submitted ? (
-          <ResultScreen data={data} userNIK={userNIK} userName={userName} onBack={() => navigate("/welcome")} />
+          <>
+            {cooldownUntil && (
+              <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <span className="text-2xl">⏳</span>
+                <div>
+                  <p className="font-bold text-amber-800 text-sm">Masa Cooldown Aktif</p>
+                  <p className="text-xs text-amber-700 mt-0.5">
+                    Anda dapat mengisi ulang kuesioner mulai <strong>{cooldownUntil.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}</strong>.
+                    Minimal interval pengisian adalah <strong>3 bulan</strong>.
+                  </p>
+                </div>
+              </div>
+            )}
+            <ResultScreen data={data} userNIK={userNIK} userName={userName} onBack={() => navigate("/welcome")} />
+          </>
         ) : (
           <>
             {/* Title */}
             <motion.div variants={itemVariants} className="mb-5">
               <h1 className="text-xl font-bold text-gray-900">
-                Kuesioner Kemampuan Berkembang Maju dan Tangguh
+                Kuesioner Apa ini Namanyaa heheheh ? 
               </h1>
-              <p className="text-sm text-gray-500 mt-1">Program Pemerintah Kota Surabaya</p>
+              <p className="text-sm text-gray-500 mt-1">Program Pemerintah Kota Surabaya (INI MASIH REVISI)</p>
+              {/* Autosave indicator */}
+              <div className="flex items-center gap-3 mt-2 flex-wrap">
+                {draftRestored && (
+                  <span className="inline-flex items-center gap-1 text-xs text-blue-600 bg-blue-50 border border-blue-200 rounded-full px-2.5 py-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                    Progres sebelumnya dipulihkan
+                  </span>
+                )}
+                {lastSaved && !draftRestored && (
+                  <span className="inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 border border-green-200 rounded-full px-2.5 py-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                    Tersimpan otomatis {lastSaved.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                )}
+              </div>
             </motion.div>
 
             {/* Step indicators */}
@@ -225,17 +296,17 @@ export default function Kuesioner() {
 
                 {/* ══ STEP 1: GRIT ══ */}
                 {step === 1 && (
-                  <KuesionerGrit data={data} setGrit={setGrit} answered={answeredGrit} />
+                  <KuesionerGrit data={data} setGrit={setGrit} answered={answeredGrit} showValidation={showValidation} />
                 )}
 
                 {/* ══ STEP 2: Kewirausahaan ══ */}
                 {step === 2 && (
-                  <KuesionerKWU data={data} setKwu={setKwu} answered={answeredKwu} />
+                  <KuesionerKWU data={data} setKwu={setKwu} answered={answeredKwu} showValidation={showValidation} />
                 )}
 
                 {/* ══ STEP 3: TIPI ══ */}
                 {step === 3 && (
-                  <KuesionerTIPI data={data} setTipi={setTipi} answered={answeredTipi} />
+                  <KuesionerTIPI data={data} setTipi={setTipi} answered={answeredTipi} showValidation={showValidation} />
                 )}
 
                 {/* Errors */}

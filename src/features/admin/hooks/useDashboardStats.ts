@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { getUsers, getAllKuesionerResults } from "../../../services/StorageService";
+import { getUsers, getAllKuesionerResults, isCamatRole, getCurrentKecamatan } from "../../../services/StorageService";
 import { calcFullScore } from "../../../services/ScoringService";
 
 export function useDashboardStats() {
@@ -22,11 +22,25 @@ export function useDashboardStats() {
     ],
   });
 
-  const recalculate = useCallback(() => {
-    const users = getUsers();
-    const results = getAllKuesionerResults();
+  const recalculate = useCallback(async () => {
+    const isCamat = isCamatRole();
+    const camatKec = getCurrentKecamatan().trim().toUpperCase();
 
-    // Target = jumlah user di localStorage (real-time)
+    let users = await getUsers();
+    let results = await getAllKuesionerResults();
+
+    // Filter by kecamatan for camat role
+    if (isCamat && camatKec) {
+      const camatNiks = new Set(
+        users
+          .filter(u => (u.kecamatanKtp || "").trim().toUpperCase() === camatKec)
+          .map(u => u.nik)
+      );
+      users   = users.filter(u => camatNiks.has(u.nik));
+      results = results.filter(r => camatNiks.has(r.nik));
+    }
+
+    // Target = jumlah user di DB (real-time)
     const gakinTarget = users.filter(u => u.gakinStatus === "GAKIN").length;
     const nonGakinTarget = users.filter(u => u.gakinStatus !== "GAKIN").length;
 
@@ -115,3 +129,4 @@ export function useDashboardStats() {
 
   return stats;
 }
+

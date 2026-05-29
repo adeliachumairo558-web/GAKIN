@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Check, Home } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { type KuesionerData } from "../../../../entities/respondent";
 
 export function ResultScreen({ data, userNIK, userName, onBack }: {
@@ -51,8 +51,8 @@ export function ResultScreen({ data, userNIK, userName, onBack }: {
       {/* Ucapan Terima Kasih */}
       <motion.div variants={itemVariants} className="rounded-2xl border border-white/40 bg-white/30 backdrop-blur-xl p-6 sm:p-8 shadow-lg transition-colors text-center flex flex-col items-center gap-4">
         <h3 className="text-xl sm:text-2xl font-bold text-green-700">Terima Kasih Atas Partisipasi Anda!</h3>
-        <p className="text-sm sm:text-base text-gray-700 leading-relaxed font-medium max-w-xl mx-auto">
-          Kami sangat menghargai waktu dan kesediaan Anda dalam mengisi kuesioner ini. Jawaban Anda sangat berguna dan akan membantu Pemerintah Kota Surabaya merancang program inovasi dan pemberdayaan masyarakat yang lebih tepat sasaran.
+        <p className="text-sm sm:text-base text-gray-700 leading-relaxed font-medium max-w-2xl mx-auto">
+          Kami sangat menghargai waktu dan kesediaan Anda dalam mengisi kuesioner ini.
         </p>
       </motion.div>
       {/* Footer note */}

@@ -1,7 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { ArrowLeft, TrendingUp, Calendar, MapPin, Filter } from "lucide-react";
 import { Link, useLocation } from "react-router";
-import { AdminLayout } from "../../components/AdminLayout";
 import { motion, AnimatePresence } from "motion/react";
 import { useTrendAnalytics, TimeFilter } from "../../hooks/useTrendAnalytics";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
@@ -19,23 +18,30 @@ export default function TrendAnalytics() {
   const location = useLocation() as any;
 
   // Derive available options from real data
-  const { allKecamatan, allKelurahanByKecamatan } = useMemo(() => {
-    const users = getUsers();
-    const kecs = new Set<string>();
-    const kelMap: Record<string, Set<string>> = {};
+  const [allKecamatan, setAllKecamatan] = useState<string[]>([]);
+  const [kelMap, setKelMap] = useState<Record<string, string[]>>({});
+  const allKelurahanByKecamatan = (kec: string) => kelMap[kec] || [];
 
-    users.forEach((u: any) => {
-      if (u.kecamatanKtp) {
-        kecs.add(u.kecamatanKtp);
-        if (!kelMap[u.kecamatanKtp]) kelMap[u.kecamatanKtp] = new Set();
-        if (u.kelurahanKtp) kelMap[u.kecamatanKtp].add(u.kelurahanKtp);
-      }
-    });
+  useEffect(() => {
+    const load = async () => {
+      const users = await getUsers();
+      const kecs = new Set<string>();
+      const km: Record<string, Set<string>> = {};
 
-    return { 
-      allKecamatan: Array.from(kecs).sort(), 
-      allKelurahanByKecamatan: (kec: string) => kelMap[kec] ? Array.from(kelMap[kec]).sort() : [] 
+      users.forEach((u: any) => {
+        if (u.kecamatanKtp) {
+          kecs.add(u.kecamatanKtp);
+          if (!km[u.kecamatanKtp]) km[u.kecamatanKtp] = new Set();
+          if (u.kelurahanKtp) km[u.kecamatanKtp].add(u.kelurahanKtp);
+        }
+      });
+
+      setAllKecamatan(Array.from(kecs).sort());
+      const resolved: Record<string, string[]> = {};
+      for (const [k, v] of Object.entries(km)) resolved[k] = Array.from(v).sort();
+      setKelMap(resolved);
     };
+    load();
   }, []);
 
   const bgCard = "bg-white/95 border-gray-300 shadow-md";
@@ -43,7 +49,7 @@ export default function TrendAnalytics() {
   const textSecondary = "text-gray-600";
 
   return (
-    <AdminLayout title="Trend Analysis" headerIcon={<TrendingUp className="w-4 h-4" />}>
+    <>
       {/* HEADER */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
         <Link to="/admin/analytics" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 mb-4 transition-colors">
@@ -327,6 +333,6 @@ export default function TrendAnalytics() {
         )}
 
       </div>
-    </AdminLayout>
+    </>
   );
 }

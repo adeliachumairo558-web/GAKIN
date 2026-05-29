@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { BarChart3, TrendingUp, Users, Presentation, Brain, Layers, ArrowRight, Lock } from "lucide-react";
-import { AdminLayout } from "../../components/AdminLayout";
+import { BarChart3, TrendingUp, Users, Presentation, Brain, Layers, ArrowRight, Lock, HardHat, MapPin } from "lucide-react";
 import { motion } from "motion/react";
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, AreaChart, Area, PieChart, Pie, Cell } from "recharts";
 import { useNavigate, useLocation } from "react-router";
 import { useDashboardStats } from "../../hooks/useDashboardStats";
 import { useAdvancedAnalytics } from "../../hooks/useAdvancedAnalytics";
+import { isCamatRole, getCurrentKecamatan } from "../../../../services/StorageService";
 
 const CLUSTER_COLORS = {
   klaster1: "#3b82f6",
@@ -18,6 +18,8 @@ export default function Analytics() {
   const navigate = useNavigate();
   const location = useLocation() as any;
   const userRole = localStorage.getItem("role") || "";
+  const isCamat = isCamatRole();
+  const camatKec = getCurrentKecamatan();
   const [activePieIndex, setActivePieIndex] = useState<number>(-1);
   const [mountedPieData, setMountedPieData] = useState<any[]>([]);
 
@@ -63,29 +65,26 @@ export default function Analytics() {
   const tooltipText = "#111";
 
   // Restricted Access Colors
-  const overlayBg = "bg-gray-50/80";
+  const overlayBg = "bg-white/30";
 
   return (
-    <AdminLayout title="Analytics & Statistik" headerIcon={<BarChart3 className="w-4 h-4" />}>
-      <div className={userRole.startsWith("anggota") ? "h-[calc(100vh-100px)] overflow-hidden dark-scrollbar relative" : "dark-scrollbar shrink-0"}>
+      <div className="h-[calc(100vh-100px)] overflow-hidden dark-scrollbar relative">
       
-      {/* ── ACCESS DENIED OVERLAY (Only for anggota) ── */}
-      {userRole.startsWith("anggota") && (
-        <div className={`absolute inset-0 z-[100] backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center select-none rounded-[32px] ${overlayBg}`}>
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.5, type: "spring" }}
-            className="flex flex-col items-center"
-          >
-            <div className={`w-24 h-24 rounded-3xl flex items-center justify-center mb-6 backdrop-blur-md shadow-2xl ${"bg-blue-50 border-blue-200 shadow-blue-500/10"}`}>
-              <Lock className="w-12 h-12 text-blue-500" />
-            </div>
-            <h2 className={`text-3xl font-black mb-3 tracking-tight ${textPrimary}`}>Akses Dibatasi</h2>
-            <p className={`max-w-md text-sm leading-relaxed ${textSecondary}`}>
-              Maaf, akun dengan peran <span className={`font-semibold px-2 py-0.5 rounded-md mx-1 ${"bg-gray-200 text-gray-900"}`}>Anggota</span> tidak memiliki izin untuk melihat modul <span className="text-blue-500 font-medium">Analytics & Statistik</span>.
-            </p>
-          </motion.div>
-        </div>
-      )}
+      {/* ── UNDER CONSTRUCTION OVERLAY ── */}
+      <div className={`absolute -inset-4 sm:-inset-8 z-[100] backdrop-blur-md flex flex-col items-center justify-center p-6 text-center select-none ${overlayBg}`}>
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.5, type: "spring" }}
+          className="flex flex-col items-center"
+        >
+          <div className={`w-24 h-24 rounded-3xl flex items-center justify-center mb-6 backdrop-blur-md shadow-2xl bg-amber-50 border-amber-200 shadow-amber-500/10`}>
+            <HardHat className="w-12 h-12 text-amber-500" />
+          </div>
+          <h2 className={`text-3xl font-black mb-3 tracking-tight ${textPrimary}`}>Sedang Tahap Perbaikan</h2>
+          <p className={`max-w-md text-sm leading-relaxed ${textSecondary}`}>
+            Sabar yaa Mas, modul <span className="text-amber-500 font-medium">Analitik & Statistik</span> sedang dalam tahap perbaikan dan penyempurnaan sistem.
+          </p>
+        </motion.div>
+      </div>
 
       {/* ── HEADER SUMMARY ── */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
@@ -98,6 +97,15 @@ export default function Analytics() {
         <p className={`mt-1 ${textSecondary}`}>
           Analisis mendetail partisipasi responden kuesioner, distribusi demografis, dan kemajuan pengisian modul.
         </p>
+        {isCamat && camatKec && (
+          <div className="flex items-center gap-1.5 mt-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 border border-blue-500/20">
+              <MapPin className="w-3 h-3" />
+              Kecamatan {camatKec.split(' ').map((w: string) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')}
+            </span>
+            <span className="text-xs text-gray-400">· Data wilayah kecamatan Anda</span>
+          </div>
+        )}
       </motion.div>
 
       {/* ── HIGHLIGHT CARDS (2 cards) ── */}
@@ -366,6 +374,5 @@ export default function Analytics() {
       </div>
 
       </div>
-    </AdminLayout>
   );
 }

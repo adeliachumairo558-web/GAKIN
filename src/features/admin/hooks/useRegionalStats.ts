@@ -32,8 +32,9 @@ export function useRegionalStats() {
   });
 
   useEffect(() => {
-    const users = getUsers();
-    const results = getAllKuesionerResults();
+    const load = async () => {
+    const users = await getUsers();
+    const results = await getAllKuesionerResults();
 
     const regionMap: Record<string, RegionData> = {
       Utara: { name: 'Utara', total: 0, clusterCounts: [0, 0, 0, 0], dominantCluster: 1 },
@@ -73,6 +74,8 @@ export function useRegionalStats() {
     });
 
     setRegions(regionMap);
+    };
+    load();
   }, []);
 
   return regions;

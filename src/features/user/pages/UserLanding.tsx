@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   LogOut, ClipboardList, User, ChevronRight,
-  CheckCircle, Info, Star, MapPin
+  CheckCircle, Info, Star, MapPin, PlayCircle, Clock
 } from "lucide-react";
-import { motion } from "framer-motion";
-import { getCurrentUserNIK, getCurrentUserName, getKuesionerResult, logout, isLoggedIn, getCurrentRole } from "../../../services/StorageService";
+import { motion } from "motion/react";
+import { getCurrentUserNIK, getCurrentUserName, getKuesionerResult, getKuesionerDraft, logout, isLoggedIn, getCurrentRole, canFillKuesioner } from "../../../services/StorageService";
 import Profile from "../components/profile/Profile";
 import UserHeader from "../components/UserHeader";
 import { ConfirmModal } from "../../../components/shared/ConfirmModal";
@@ -13,20 +13,20 @@ import { ConfirmModal } from "../../../components/shared/ConfirmModal";
 const INFO_ITEMS = [
   {
     icon: ClipboardList,
-    title: "Kuesioner Kemampuan Berkembang Maju dan Kompetensi Wirausaha (MASIH HARUS REVISI)",
-    desc: "Kuesioner Kemampuan Berkembang Maju dan Kompetensi Wirausaha yang diselenggarakan BRIDA Surabaya.",
+    title: "Kuesioner BRIDA STEP",
+    desc: "Kuesioner yang diselenggarakan oleh BRIDA Kota Surabaya.",
     color: "text-blue-600 bg-blue-50",
   },
   {
     icon: Star,
-    title: "Hanya ±5–10 Menit (MASIH HARUS REVISI)",
-    desc: "Kuesioner ini terdiri dari 3 bagian singkat yang mencakup beberapa pertanyaan mengenai ketekunan dalam mencapai tujuan (GRIT), kompetensi berwirausaha, dan pengukuran kepribadian singkat (TIPI).",
+    title: "Hanya ±7–15 Menit",
+    desc: "Kuesioner ini terdiri dari 3 bagian yang mencakup beberapa pertanyaan mengenai pengalaman bekerja/mengembangkan usaha, kebiasaan/kondisi ketika bekerja/berusaha, dan ciri/karakter seseorang.",
     color: "text-yellow-600 bg-yellow-50",
   },
   {
     icon: CheckCircle,
-    title: "Kontribusi Nyata (MASIH HARUS REVISI)",
-    desc: "Jawaban Anda membantu BRIDA merancang program inovasi yang tepat sasaran bagi masyarakat Surabaya.",
+    title: "Kontribusi Nyata",
+    desc: "Jawaban Anda membantu Pemerintah Kota Surabaya bersama BRIDA Kota Surabaya merancang program inovasi yang tepat sasaran bagi masyarakat Surabaya.",
     color: "text-green-600 bg-green-50",
   },
 ];
@@ -38,8 +38,11 @@ export default function UserLanding() {
   const [userNIK, setUserNIK] = useState("");
   const [userName, setUserName] = useState("");
   const [sudahIsi, setSudahIsi] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+  const [cooldownDate, setCooldownDate] = useState<Date | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn() || getCurrentRole() !== "user") {
@@ -51,12 +54,29 @@ export default function UserLanding() {
     setUserNIK(nik);
     setUserName(name);
 
-    const kuesResult = getKuesionerResult(nik);
-    if (kuesResult && kuesResult.data) {
-      setSudahIsi(true);
-    } else {
-      setSudahIsi(false);
-    }
+    const loadData = async () => {
+      const kuesResult = await getKuesionerResult(nik);
+      if (kuesResult && kuesResult.data) {
+        setSudahIsi(true);
+        const { canFill, nextAllowedDate } = await canFillKuesioner(nik);
+        if (!canFill) setCooldownDate(nextAllowedDate);
+      } else {
+        setSudahIsi(false);
+        // Cek apakah ada draft autosave yang belum dikirim
+        const draft = getKuesionerDraft(nik);
+        if (draft) {
+          setHasDraft(true);
+          // Format waktu simpan
+          const d = new Date(draft.savedAt);
+          setDraftSavedAt(
+            d.toLocaleDateString("id-ID", { day: "numeric", month: "long" }) +
+            " pukul " +
+            d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+          );
+        }
+      }
+    };
+    loadData();
   }, [navigate]);
 
   const handleLogout = () => {
@@ -159,6 +179,44 @@ export default function UserLanding() {
           </div>
         </motion.div>
 
+        {/* ── BANNER: Lanjutkan Kuesioner (jika ada draft) ── */}
+        {hasDraft && !sudahIsi && (
+          <motion.div
+            variants={itemVariants}
+            className="relative overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 shadow-sm"
+          >
+            {/* Decorative blob */}
+            <div className="absolute -top-6 -right-6 w-24 h-24 bg-amber-200/40 rounded-full blur-2xl pointer-events-none" />
+            <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 sm:p-5">
+              {/* Icon */}
+              <div className="w-11 h-11 bg-amber-100 border border-amber-200 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner">
+                <PlayCircle className="w-6 h-6 text-amber-600" />
+              </div>
+
+              {/* Text */}
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-amber-800 text-sm">Kuesioner Belum Selesai</p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Clock className="w-3 h-3 text-amber-500 flex-shrink-0" />
+                  <p className="text-xs text-amber-600">
+                    Progres terakhir disimpan {draftSavedAt}. Lanjutkan dari mana Anda berhenti.
+                  </p>
+                </div>
+              </div>
+
+              {/* CTA Button */}
+              <button
+                onClick={() => navigate("/kuesioner")}
+                className="flex-shrink-0 w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-xl shadow-md transition-all hover:scale-105 active:scale-95"
+              >
+                <PlayCircle className="w-4 h-4" />
+                Lanjutkan
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
           {/* ── INFO CARDS ── */}
@@ -179,7 +237,7 @@ export default function UserLanding() {
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-700/10 border border-blue-400/30 rounded-full backdrop-blur-sm shadow-inner">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse flex-shrink-0" />
                   <p className="text-xs sm:text-sm font-semibold text-blue-800 italic">
-                    Riset Tepat, Inovasi Hebat, Masyarakat Berkarya, Ekonomi Berdaya
+                    BRIDA Surabaya Talent Entrepreneurial Path
                   </p>
                 </div>
 
@@ -188,9 +246,10 @@ export default function UserLanding() {
 
                 {/* Description */}
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  <span className="font-semibold text-gray-800"><i>BRIDA-STEP (BRIDA Surabaya Talent Enterpreneural Path)</i></span> adalah platform{" "}
-                  <span className="italic text-blue-700">Diagnostic &amp; Intervention</span> pertama di Surabaya yang mengonversi hasil riset perilaku ekonomi menjadi panduan praktis bagi warga.
-                  {" "}Aplikasi ini menghilangkan sekat sosial, baik warga prasejahtera yang ingin memulai usaha kecil, maupun warga umum yang ingin naik kelas, akan mendapatkan perlakuan berbasis data yang sama adilnya.
+                  <span className="font-semibold text-gray-800"><i>BRIDA-STEP </i></span> adalah aplikasi
+                  yang berfungsi mengenali potensi dan kemampuan wirausaha masyarakat Surabaya. Aplikasi ini akan membantu pemerintah Kota Surabaya untuk meningkatkan efektifitas program pemberdayaan ekonomi masyarakat, sehingga program pemberdayaan ekonomi pemerinta Kota Surabaya 
+                  tepat sasaran dan sesuai dengan kebutuhan masyarakat. Oleh karena itu, Bapak/Ibu/Saudara/i diharapkan dapat memberikan informasi dan jawaban sesuai dengan kondisi nyata yang Ibu/Bapak/Saudara alami.
+                  Pemerintah Kota Surabaya menyampaikan terima kasih atas kesediaan Ibu/Bapak/Saudara untuk memberikan jawaban dalam aplikasi ini.
                 </p>
               </div>
             </div>
@@ -232,9 +291,14 @@ export default function UserLanding() {
                 <div className="text-center py-4">
                   <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-3" />
                   <p className="text-sm font-semibold text-green-700">Sudah Diisi!</p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Terima kasih atas partisipasi Anda.
-                  </p>
+                  {cooldownDate ? (
+                    <p className="text-xs text-amber-600 mt-1 font-medium">
+                      ⏳ Isi ulang tersedia mulai<br />
+                      <strong>{cooldownDate.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}</strong>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-blue-600 mt-1 font-medium">✅ Anda bisa mengisi ulang sekarang!</p>
+                  )}
                 </div>
               ) : (
                 <div className="text-center py-4">
@@ -253,7 +317,7 @@ export default function UserLanding() {
                 className="w-full flex items-center justify-center gap-2 py-3 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-semibold transition-colors shadow-md mt-3"
               >
                 <ClipboardList className="w-4 h-4" />
-                {sudahIsi ? "Lihat Detail" : "Mulai Kuesioner"}
+                {sudahIsi ? (cooldownDate ? "Lihat Hasil" : "Isi Ulang Kuesioner") : "Mulai Kuesioner"}
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>

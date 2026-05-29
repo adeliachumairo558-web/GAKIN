@@ -1,5 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { getUsers, getAllKuesionerResults } from "../../../services/StorageService";
+import type { UserRecord, KuesionerSubmission } from "../../../services/StorageService";
 import { calcFullScore } from "../../../services/ScoringService";
 
 export type TimeFilter = "mingguan" | "bulanan" | "tahunan";
@@ -46,11 +47,14 @@ export function useTrendAnalytics() {
     compareKelurahan: ""
   });
 
-  const rawData = useMemo(() => {
-    return {
-      users: getUsers(),
-      results: getAllKuesionerResults()
+  const [rawData, setRawData] = useState<{ users: UserRecord[]; results: KuesionerSubmission[] }>({ users: [], results: [] });
+
+  useEffect(() => {
+    const load = async () => {
+      const [users, results] = await Promise.all([getUsers(), getAllKuesionerResults()]);
+      setRawData({ users, results });
     };
+    load();
   }, []);
 
   const trendData = useMemo(() => {

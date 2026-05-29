@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import type { LoginMode } from "../../../entities/admin";
 import { loginUser, loginAdmin } from "../../../services/AuthService";
-import { seedDummyUser } from "../../../services/StorageService";
+import { seedDummyUser } from "../../../services/StorageService";  // seeds GAKIN data only
 
 // ── Components ──────────────────────────────────────────────────────
 import { AuthBackground }  from "../components/AuthBackground";
@@ -36,12 +36,12 @@ export default function Login() {
   useEffect(() => { seedDummyUser(); }, []);
 
   // ── Handlers ────────────────────────────────────────────────────
-  const handleNikSubmit = (e: React.FormEvent) => {
+  const handleNikSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const nikVal = nik.trim();
     if (nikVal !== "") {
-      const result = loginUser(nikVal);
+      const result = await loginUser(nikVal);
       if (!result.success) { setError(result.error!); return; }
       sessionStorage.setItem("showPasswordAlert", "false");
       navigate("/welcome");
@@ -51,10 +51,10 @@ export default function Login() {
     }
   };
 
-  const handleAdminSubmit = (e: React.FormEvent) => {
+  const handleAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const result = loginAdmin(adminUsername, password);
+    const result = await loginAdmin(adminUsername, password);
     if (!result.success) { setError(result.error!); return; }
     sessionStorage.setItem("showPasswordAlert", result.isDefaultPassword ? "true" : "false");
     navigate("/admin");

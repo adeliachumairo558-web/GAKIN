@@ -1,0 +1,28 @@
+{
+  "name": "gakin-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "migrate:create": "bun run src/db/migrate.ts create",
+    "migrate:up": "bun run src/db/migrate.ts up",
+    "migrate:down": "bun run src/db/migrate.ts down",
+    "seed": "bun run src/db/seed.ts",
+    "extract-data": "bun run src/db/extract-seed-data.ts",
+    "schema:update": "bun run src/db/schema-update.ts"
+  },
+  "dependencies": {
+    "@elysiajs/bearer": "^1.4.4",
+    "@elysiajs/cors": "^1.4.2",
+    "@elysiajs/jwt": "^1.4.2",
+    "@mikro-orm/cli": "^7.0.12",
+    "@mikro-orm/core": "^7.0.12",
+    "@mikro-orm/decorators": "^7.0.12",
+    "@mikro-orm/migrations": "^7.0.12",
+    "@mikro-orm/postgresql": "^7.0.12",
+    "@mikro-orm/reflection": "^7.0.12",
+    "elysia": "^1.4.28",
+    "reflect-metadata": "^0.2.2"
+  }
+}

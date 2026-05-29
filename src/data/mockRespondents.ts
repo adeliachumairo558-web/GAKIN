@@ -1,6 +1,30 @@
-import { MOCK_USERS, getMergedUsers } from "./mockData";
 import { getUsers } from "../services/StorageService";
-import { isDummyNIK } from "../services/DummyDataService";
+import { getKecamatanByKota, getKelurahanByKecamatan } from "./wilayahData";
+
+const SURABAYA_KECS = getKecamatanByKota("Kota Surabaya", "Jawa Timur");
+
+function toTitleCase(str: string): string {
+  if (!str) return str;
+  return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+/** Normalize wilayah name to canonical format from wilayahData.
+ *  e.g. "ASEM ROWO" or "ASEMROWO" → "Asemrowo" */
+function normalizeWilayah(value: string, list: string[]): string {
+  if (!value || value === "-") return value;
+  const key = value.trim().toLowerCase().replace(/\s+/g, "");
+  const match = list.find(item => item.toLowerCase().replace(/\s+/g, "") === key);
+  return match ?? toTitleCase(value);
+}
+
+function normalizeKecKel(kecRaw: string, kelRaw: string) {
+  const kecamatan = normalizeWilayah(kecRaw || "Surabaya", SURABAYA_KECS);
+  const kelList = kecamatan !== "Surabaya"
+    ? getKelurahanByKecamatan(kecamatan, "Kota Surabaya", "Jawa Timur")
+    : [];
+  const kelurahan = normalizeWilayah(kelRaw || "Surabaya", kelList);
+  return { kecamatan, kelurahan };
+}
 
 function calcAge(tanggalLahir: string): number {
   if (!tanggalLahir) return 30;
@@ -11,20 +35,21 @@ function calcAge(tanggalLahir: string): number {
   return age;
 }
 
-export function getDataItems() {
-  // GAKIN dari hardcoded + dummy users
-  const allMergedUsers = getMergedUsers();
-  const gakinNiks = new Set<string>();
-  const gakinItems = allMergedUsers
+export async function getDataItems() {
+  // 100% from backend API — single source of truth
+  const allUsers = await getUsers();
+
+  // GAKIN users
+  const gakinItems = allUsers
     .filter(u => u.gakinStatus === "GAKIN")
     .map((u, i) => {
-      gakinNiks.add(u.nik);
+      const { kecamatan, kelurahan } = normalizeKecKel(u.kecamatanKtp, u.kelurahanKtp);
       return {
         id: i + 1,
         nik: u.nik,
         nama: u.fullName,
-        kecamatan: u.kecamatanKtp || "Surabaya",
-        kelurahan: u.kelurahanKtp || "Surabaya",
+        kecamatan,
+        kelurahan,
         usia: calcAge(u.tanggalLahir),
         type: "GAKIN" as const,
         jenisKelamin: u.jenisKelamin || "Laki-laki",
@@ -34,46 +59,27 @@ export function getDataItems() {
       };
     });
 
-  // GAKIN yang ditambahkan via admin (ada di localStorage tapi BUKAN dari MOCK_USERS)
-  const registeredUsers = getUsers();
-  const addedGakin = registeredUsers
-    .filter(u => u.gakinStatus === "GAKIN" && !gakinNiks.has(u.nik))
-    .map((u, i) => ({
-      id: gakinItems.length + i + 1,
-      nik: u.nik,
-      nama: u.fullName,
-      kecamatan: u.kecamatanKtp || "Surabaya",
-      kelurahan: u.kelurahanKtp || "Surabaya",
-      usia: calcAge(u.tanggalLahir),
-      type: "GAKIN" as const,
-      jenisKelamin: u.jenisKelamin || "Laki-laki",
-      phone: u.phone || "-",
-      pendidikan: u.pendidikan || "-",
-      agama: u.agama || "-",
-    }));
-
-  // Non-GAKIN: hanya yang sudah register (ada di localStorage)
-  const allGakinCount = gakinItems.length + addedGakin.length;
-  const nonGakinRegistered = registeredUsers
+  // Non-GAKIN users
+  const nonGakinItems = allUsers
     .filter(u => u.gakinStatus !== "GAKIN")
-    .map((u, i) => ({
-      id: allGakinCount + i + 1,
-      nik: u.nik,
-      nama: u.fullName,
-      kecamatan: u.kecamatanKtp || "Surabaya",
-      kelurahan: u.kelurahanKtp || "Surabaya",
-      usia: calcAge(u.tanggalLahir),
-      type: "Non-GAKIN" as const,
-      jenisKelamin: u.jenisKelamin || "Laki-laki",
-      phone: u.phone || "-",
-      pendidikan: u.pendidikan || "-",
-      agama: u.agama || "-",
-    }));
+    .map((u, i) => {
+      const { kecamatan, kelurahan } = normalizeKecKel(u.kecamatanKtp, u.kelurahanKtp);
+      return {
+        id: gakinItems.length + i + 1,
+        nik: u.nik,
+        nama: u.fullName,
+        kecamatan,
+        kelurahan,
+        usia: calcAge(u.tanggalLahir),
+        type: "Non-GAKIN" as const,
+        jenisKelamin: u.jenisKelamin || "Laki-laki",
+        phone: u.phone || "-",
+        pendidikan: u.pendidikan || "-",
+        agama: u.agama || "-",
+      };
+    });
 
-  return [...gakinItems, ...addedGakin, ...nonGakinRegistered];
+  return [...gakinItems, ...nonGakinItems];
 }
 
-// Keep backward compat export
-export const INITIAL_DATA = getDataItems();
-
-export type DataItem = ReturnType<typeof getDataItems>[0];
+export type DataItem = Awaited<ReturnType<typeof getDataItems>>[0];

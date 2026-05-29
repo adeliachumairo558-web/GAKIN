@@ -1,4 +1,4 @@
-import { MOCK_USERS, getMergedUsers } from "./mockData";
+import { getUsers } from "../services/StorageService";
 
 export interface DispendukRecord {
   nik: string;
@@ -20,16 +20,10 @@ function toDispenduk(u: { nik: string; fullName: string; tempatLahir: string; ta
   return { nik: u.nik, fullName: u.fullName, tempatLahir: u.tempatLahir, tanggalLahir: u.tanggalLahir, jenisKelamin: u.jenisKelamin, alamatKtp: u.alamatKtp, rtKtp: u.rtKtp, rwKtp: u.rwKtp, kelurahanKtp: u.kelurahanKtp, kecamatanKtp: u.kecamatanKtp, kotaKtp: u.kotaKtp, provinsiKtp: u.provinsiKtp, kodePosKtp: u.kodePosKtp };
 }
 
-// Dispendukcapil berisi SEMUA warga Surabaya (GAKIN + Non-GAKIN)
-export const MOCK_DISPENDUK_DB: DispendukRecord[] = MOCK_USERS.map(toDispenduk);
-
 export async function fetchDispendukData(nik: string): Promise<DispendukRecord | null> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      // Search in both static + dummy data
-      const all = getMergedUsers().map(toDispenduk);
-      const found = all.find(record => record.nik === nik);
-      resolve(found || null);
-    }, 800); 
-  });
+  // 100% from backend API
+  const allUsers = await getUsers();
+  const all = allUsers.map(toDispenduk);
+  const found = all.find(record => record.nik === nik);
+  return found || null;
 }

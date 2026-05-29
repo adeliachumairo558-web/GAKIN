@@ -23,16 +23,16 @@ export const KUESIONER_INITIAL: KuesionerData = {
 // ── GRIT ─────────────────────────────────────────────────────────────
 export const GRIT_QUESTIONS = [
   { id: 1,  text: "Saya mampu mengatasi hambatan untuk menyelesaikan tantangan yang sulit.", fav: true },
-  { id: 2,  text: "Kadang-kadang ide-ide baru membuat saya kehilangan fokus pada kegiatan yang sedang dikerjakan.", fav: false },
+  { id: 2,  text: "Kadang-kadang ide baru membuat saya kehilangan fokus pada kegiatan yang sedang dikerjakan.", fav: false },
   { id: 3,  text: "Minat saya berubah dari tahun ke tahun.", fav: false },
   { id: 4,  text: "Hambatan tidak membuat saya berkecil hati.", fav: true },
-  { id: 5,  text: "Saya pernah terobsesi dengan ide atau kegiatan tertentu untuk waktu singkat tetapi kemudian kehilangan minat untuk hal itu.", fav: false },
+  { id: 5,  text: "Saya pernah terobsesi dengan ide atau kegiatan tertentu untuk waktu singkat, tetapi kemudian kehilangan minat untuk hal itu.", fav: false },
   { id: 6,  text: "Saya seorang pekerja keras.", fav: true },
-  { id: 7,  text: "Saya sering menetapkan suatu tujuan tetapi kemudian memilih untuk mengejar tujuan yang berbeda.", fav: false },
-  { id: 8,  text: "Saya sulit untuk tetap fokus pada kegiatan yang memerlukan waktu lebih dari beberapa bulan untuk diselesaikan.", fav: false },
+  { id: 7,  text: "Saya sering menetapkan suatu tujuan, tetapi kemudian memilih untuk mengejar tujuan yang berbeda.", fav: false },
+  { id: 8,  text: "Saya sulit untuk tetap fokus pada kegiatan yang memerlukan waktu beberapa bulan untuk diselesaikan.", fav: false },
   { id: 9,  text: "Saya menyelesaikan apa pun yang saya mulai.", fav: true },
   { id: 10, text: "Saya pernah mencapai tujuan yang memerlukan kerja keras bertahun-tahun.", fav: true },
-  { id: 11, text: "Saya tertarik pada hal-hal baru setiap beberapa bulan.", fav: false },
+  { id: 11, text: "Saya tertarik pada hal-hal baru setiap beberapa bulan sekali.", fav: false },
   { id: 12, text: "Saya adalah orang yang rajin.", fav: true },
 ];
 
@@ -55,16 +55,16 @@ export interface KWUItem {
 
 export const KWU_ITEMS: KWUItem[] = [
   {
-    id: 1, aspek: "Mengenali Peluang", aspekEn: "Spotting opportunities", kategori: "Ideas and Opportunities",
+    id: 1, aspek: "Mengenali Peluang", aspekEn: "", kategori: "Ideas and Opportunities",
     options: [
       "Saya tidak pernah punya ide usaha/bisnis.",
       "Saya sulit menemukan ide usaha/bisnis.",
       "Saya memiliki ide usaha/bisnis yang menarik.",
-      "Saya selalu dapat mendapatkan ide usaha/bisnis baru dan menarik.",
+      "Saya selalu bisa mendapatkan ide usaha/bisnis baru dan menarik.",
     ],
   },
   {
-    id: 2, aspek: "Kreativitas", aspekEn: "Creativity", kategori: "Ideas and Opportunities",
+    id: 2, aspek: "Kreativitas", aspekEn: "", kategori: "Ideas and Opportunities",
     options: [
       "Saya tidak tahu apa yang harus saya kerjakan untuk menambah penghasilan.",
       "Saya lebih suka pekerjaan yang mudah dikerjakan.",
@@ -73,25 +73,25 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 3, aspek: "Visi", aspekEn: "Vision", kategori: "Ideas and Opportunities",
+    id: 3, aspek: "Visi", aspekEn: "", kategori: "Ideas and Opportunities",
     options: [
       "Saya bekerja apa saja yang penting tidak menganggur.",
       "Bagi saya tidak penting bekerja apa, yang penting tetap mendapatkan upah.",
-      "Saya bekerja sekarang ini supaya usaha saya lebih berkembang.",
+      "Saya bekerja sekarang ini supaya usaha/bisnis saya lebih berkembang.",
       "Saya sekarang bekerja untuk membuat usaha/bisnis saya lebih besar dan maju.",
     ],
   },
   {
-    id: 4, aspek: "Menghargai Ide", aspekEn: "Valuing ideas", kategori: "Ideas and Opportunities",
+    id: 4, aspek: "Menghargai Ide", aspekEn: "", kategori: "Ideas and Opportunities",
     options: [
-      "Saya tidak memiliki ide usaha.",
+      "Saya tidak memiliki ide usaha/bisnis.",
       "Saya hanya melakukan pekerjaan yang biasa saya kerjakan.",
       "Keberhasilan usaha/bisnis ditentukan pada kemampuan merencanakan pekerjaan.",
       "Satu usaha/bisnis akan berkembang jika kita selalu menemukan ide-ide baru.",
     ],
   },
   {
-    id: 5, aspek: "Berpikir Etis & Berkelanjutan", aspekEn: "Ethical and sustainable thinking", kategori: "Ideas and Opportunities",
+    id: 5, aspek: "Berpikir Etis & Berkelanjutan", aspekEn: "", kategori: "Ideas and Opportunities",
     options: [
       "Bagi saya yang penting bekerja dapat uang, saya tidak peduli pekerjaannya baik atau tidak.",
       "Saya tetap mengerjakan pekerjaan meskipun hanya sedikit orang yang mengerjakannya.",
@@ -100,7 +100,7 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 6, aspek: "Kesadaran Diri & Efikasi Diri", aspekEn: "Self-awareness and self-efficacy", kategori: "Resources",
+    id: 6, aspek: "Kesadaran Diri & Efikasi Diri", aspekEn: "", kategori: "Resources",
     options: [
       "Saya pasti gagal kalau berusaha/berbisnis sendiri.",
       "Saya ingin mulai berusaha/berbisnis sendiri meski saya tidak yakin berhasil.",
@@ -109,7 +109,7 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 7, aspek: "Motivasi & Ketekunan", aspekEn: "Motivation and perseverance", kategori: "Resources",
+    id: 7, aspek: "Motivasi & Ketekunan", aspekEn: "", kategori: "Resources",
     options: [
       "Saya tidak ingin usaha/bisnis sendiri.",
       "Saya bertekad harus punya usaha/bisnis sendiri.",
@@ -118,43 +118,43 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 8, aspek: "Memobilisasi Sumber Daya", aspekEn: "Mobilizing resources", kategori: "Resources",
+    id: 8, aspek: "Memobilisasi Sumber Daya", aspekEn: "", kategori: "Resources",
     options: [
-      "Saya tidak tahu bagaimana mencari modal usaha.",
-      "Saya punya modal ketrampilan yang sesuai dengan usaha saya.",
+      "Saya tidak tahu bagaimana mencari modal usaha/bisnis.",
+      "Saya punya modal keterampilan yang sesuai dengan usaha/bisnis saya.",
       "Saya punya pembantu/asisten dalam bekerja.",
       "Saya punya teman/kenalan dan jaringan terkait usaha/bisnis saya.",
     ],
   },
   {
-    id: 9, aspek: "Literasi Keuangan", aspekEn: "Financial and economic literacy", kategori: "Resources",
+    id: 9, aspek: "Literasi Keuangan", aspekEn: "", kategori: "Resources",
     options: [
       "Saya tidak tahu bagaimana melakukan pencatatan keuangan dalam usaha/bisnis.",
       "Saya mengetahui cara mencatat pendapatan dan pengeluaran dalam usaha/bisnis.",
-      "Saya selalu mencatat pendapatan dan pengeluaran keuangan usaha dalam buku.",
+      "Saya selalu mencatat pendapatan dan pengeluaran keuangan usaha/bisnis dalam buku.",
       "Saya menggunakan aplikasi/software untuk pembukuan usaha/bisnis.",
     ],
   },
   {
-    id: 10, aspek: "Memobilisasi Orang Lain", aspekEn: "Mobilizing others", kategori: "Resources",
+    id: 10, aspek: "Memobilisasi Orang Lain", aspekEn: "", kategori: "Resources",
     options: [
-      "Saya tidak memiliki teman untuk mendiskusikan ide usaha.",
-      "Saya memiliki teman untuk mendiskusikan ide usaha.",
-      "Saya mendiskusikan ide-ide usaha dengan teman yang memiliki usaha/bisnis.",
-      "Saya ikut dalam perkumpulan/organisasi pelaku usaha yang sama dengan usaha saya.",
+      "Saya tidak memiliki teman untuk mendiskusikan ide usaha/bisnis.",
+      "Saya memiliki teman untuk mendiskusikan ide usaha/bisnis.",
+      "Saya mendiskusikan ide-ide usaha/bisnis dengan teman yang memiliki usaha/bisnis.",
+      "Saya ikut dalam perkumpulan/organisasi pelaku usaha yang sama dengan usaha/bisnis saya.",
     ],
   },
   {
-    id: 11, aspek: "Berani Mengambil Inisiatif", aspekEn: "Taking the initiative", kategori: "Into Action",
+    id: 11, aspek: "Berani Mengambil Inisiatif", aspekEn: "", kategori: "Into Action",
     options: [
-      "Saya takut berusaha/berbisnis karena kalau usaha gagal saya akan menanggung rugi.",
+      "Saya takut berusaha/berbisnis karena kalau usaha/bisnis gagal saya akan menanggung rugi.",
       "Saya sedang mematangkan ide usaha/bisnis.",
       "Saya sedang mencari masukan/pendapat untuk persiapan memulai usaha/bisnis saya.",
       "Saya sedang mengumpulkan modal dan peralatan untuk memulai usaha/bisnis yang sudah saya rencanakan dalam waktu dekat.",
     ],
   },
   {
-    id: 12, aspek: "Perencanaan & Manajemen", aspekEn: "Planning and management", kategori: "Into Action",
+    id: 12, aspek: "Perencanaan & Manajemen", aspekEn: "", kategori: "Into Action",
     options: [
       "Saya tidak membutuhkan persiapan dan perencanaan dalam bekerja.",
       "Saya melakukan persiapan sekadarnya untuk memulai pekerjaan.",
@@ -163,7 +163,7 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 13, aspek: "Mengelola Ketidakpastian & Risiko", aspekEn: "Coping with uncertainty, ambiguity, and risk", kategori: "Into Action",
+    id: 13, aspek: "Mengelola Ketidakpastian & Risiko", aspekEn: "", kategori: "Into Action",
     options: [
       "Saya tidak tahu harus bekerja apa dalam situasi ekonomi sulit seperti sekarang ini.",
       "Saya mencari peluang usaha/bisnis meski kondisi usaha/bisnis sedang sepi seperti sekarang.",
@@ -172,7 +172,7 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 14, aspek: "Bekerja dengan Orang Lain", aspekEn: "Working with others", kategori: "Into Action",
+    id: 14, aspek: "Bekerja dengan Orang Lain", aspekEn: "", kategori: "Into Action",
     options: [
       "Saya tidak mau bekerja dengan orang lain karena orang lain tidak bisa dipercaya.",
       "Saya memiliki seorang pembantu/asisten/tim dalam menjalankan usaha/bisnis.",
@@ -181,7 +181,7 @@ export const KWU_ITEMS: KWUItem[] = [
     ],
   },
   {
-    id: 15, aspek: "Belajar dari Pengalaman", aspekEn: "Learning through experience", kategori: "Into Action",
+    id: 15, aspek: "Belajar dari Pengalaman", aspekEn: "", kategori: "Into Action",
     options: [
       "Saya tidak memiliki keahlian dari pengalaman kerja sebelumnya.",
       "Saya hanya mampu mengerjakan pekerjaan yang biasa saya kerjakan.",
@@ -207,19 +207,19 @@ export const KWU_GROUP_COLORS: Record<string, string> = {
 
 // ── TIPI ─────────────────────────────────────────────────────────────
 export const TIPI_QUESTIONS = [
-  { id: 1,  text: "Ekstrovert (Mudah Bergaul), antusias" },
+  { id: 1,  text: "Ekstrovert (mudah bergaul), antusias" },
   { id: 2,  text: "Suka mengkritik, suka bertengkar" },
   { id: 3,  text: "Dapat dipercaya, dapat mengendalikan diri" },
   { id: 4,  text: "Cemas, mudah marah" },
-  { id: 5,  text: "Terbuka pada pengalaman baru, rumit" },
-  { id: 6,  text: "Kalem, pendiam" },
+  { id: 5,  text: "Terbuka pada pengalaman baru, kompleks" },
+  { id: 6,  text: "Tenang, pendiam" },
   { id: 7,  text: "Bersikap simpati, hangat" },
   { id: 8,  text: "Tidak sistematis, kurang berhati-hati" },
   { id: 9,  text: "Tenang, stabil secara emosi" },
-  { id: 10, text: "Kuno, kurang kreatif" },
+  { id: 10, text: "Konservatif, kurang kreatif" },
 ];
 
-export const TIPI_LABELS = [
+export default [
   "Sangat Tidak Setuju",
   "Tidak Setuju",
   "Agak Tidak Setuju",
@@ -230,11 +230,11 @@ export const TIPI_LABELS = [
 ];
 
 export const TIPI_ASPECT_LABELS: Record<TIPIAspect, string> = {
-  extraversion:     "Extraversion (Ekstroversi)",
-  agreeableness:    "Agreeableness (Keramahan)",
-  conscientiousness: "Conscientiousness (Kehati-hatian)",
-  neuroticism:      "Neuroticism (Neurotisisme)",
-  openness:         "Openness (Keterbukaan)",
+  extraversion:     "Ekstroversi",
+  agreeableness:    "Keramahan",
+  conscientiousness: "Kehati-hatian",
+  neuroticism:      "Neurotisisme",
+  openness:         "Keterbukaan",
 };
 
 export const TIPI_CATEGORY_META: Record<string, { color: string; bg: string }> = {
